@@ -72,60 +72,51 @@ body{background-image:radial-gradient(ellipse at 10% 12%,#69c8d75c,transparent 5
 [data-theme=dark] .panel,[data-theme=dark] .layout aside,[data-theme=dark] dialog{background:linear-gradient(140deg,#223644d9,#172235cc);border-color:#b9ebff38}
 .bar{border-bottom:1px solid #ddffff72}.practiceModes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:fit-content;padding:6px 10px;margin-bottom:16px;border-radius:24px}.practiceModes button{border-radius:18px}.practiceModes [aria-pressed=true]{background:#13675e;color:white}
 .wholePlan li{padding:.3rem}.portPeer rect{stroke:#d58524;stroke-width:4}#portFocus{padding:10px 16px}#portFocus p{margin:4px 0}.portWarning{color:#bd5d15}.cfgWarn{border-left:3px solid #d49747;padding:8px 12px}.edgeVisible.pingGood{stroke:#18bb6a!important;stroke-width:5}.edgeVisible.pingBad{stroke:#ee4048!important;stroke-width:6;animation:broken .7s ease-in-out infinite alternate}.echoStop rect{stroke:#ee4048!important;animation:broken .7s ease-in-out infinite alternate}@keyframes broken{to{stroke-opacity:.35}}@media(prefers-reduced-motion:reduce){.edgeVisible.pingBad,.echoStop rect{animation:none}}
-</style><style>
-header{border-top:5px solid transparent!important;border-image:repeating-linear-gradient(90deg,#176953 0 16px,#ffcf75 16px 21px,#254637 21px 38px,#e86b70 38px 44px) 1!important;position:relative;isolation:isolate}
-header:after{content:"";position:absolute;z-index:-1;left:8%;right:7%;top:-2px;height:30px;border-top:2px solid #273f46;border-radius:50% 50% 0 0/100% 100% 0 0;opacity:.8;filter:drop-shadow(0 4px 5px #07182066);background:radial-gradient(circle at 8% 2px,#ffcf78 0 4px,transparent 5px),radial-gradient(circle at 26% 5px,#7ee3ca 0 4px,transparent 5px),radial-gradient(circle at 45% 1px,#ff9f70 0 4px,transparent 5px),radial-gradient(circle at 64% 5px,#8bd9ed 0 4px,transparent 5px),radial-gradient(circle at 83% 1px,#ffd27d 0 4px,transparent 5px);background-repeat:no-repeat;animation:garlandGlow 4.8s ease-in-out infinite alternate}
-@keyframes garlandGlow{from{filter:drop-shadow(0 4px 5px #07182066);opacity:.68}to{filter:drop-shadow(0 5px 12px #ffd08099);opacity:1}}
-body{background-image:radial-gradient(ellipse at 92% 0%,#39876e28,transparent 55%);position:relative}
-body:after{content:"";position:fixed;z-index:-1;right:1.5vw;bottom:0;width:150px;height:260px;opacity:.28;pointer-events:none;background:linear-gradient(150deg,transparent 0 42%,#cfe4eb 43% 45%,transparent 46%) 30px 34px/90px 70px no-repeat,linear-gradient(30deg,transparent 0 42%,#dcecf0 43% 45%,transparent 46%) 48px 45px/95px 80px no-repeat,linear-gradient(150deg,transparent 0 42%,#dcecf0 43% 45%,transparent 46%) 18px 95px/120px 90px no-repeat,linear-gradient(30deg,transparent 0 42%,#cfe4eb 43% 45%,transparent 46%) 32px 125px/130px 100px no-repeat,linear-gradient(90deg,#563e2b 0 12px,transparent 12px) 68px 195px/18px 65px no-repeat}
-.mapPanel,.terminal{position:relative;overflow:visible}.mapPanel:before,.terminal:before{content:"";position:absolute;z-index:2;left:14px;right:18px;top:-5px;height:10px;background:linear-gradient(180deg,#f9fdff,#d6e8ed);clip-path:polygon(0 0,100% 0,97% 62%,91% 48%,85% 77%,79% 53%,72% 86%,65% 58%,57% 76%,49% 47%,42% 72%,35% 51%,27% 82%,19% 50%,10% 70%,3% 45%);filter:drop-shadow(0 3px 2px #0e2b3844);pointer-events:none}
-@media(max-width:700px){body:after{right:-55px;opacity:.17}.mapPanel:before,.terminal:before{left:8px;right:8px}}
-@media(prefers-reduced-motion:reduce){header:after{animation:none}body:after{opacity:.18}}
-</style><style>.atlasScroll{position:relative}.routerBubble{position:absolute;z-index:5;pointer-events:none;background:#173333;color:white;padding:5px 9px;border-radius:10px;font:600 12px/1.3 system-ui;max-width:min(210px,90%);box-shadow:0 2px 6px #0003;animation:quipIn .16s ease,quipOut .24s ease forwards;animation-delay:0s,var(--fade,2s)}.routerBubble:after{content:"";position:absolute;left:var(--tail);bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}.routerBubble.below:after{bottom:auto;top:-5px}@keyframes quipOut{to{opacity:0}}@keyframes quipIn{from{opacity:0}to{opacity:1}}</style><style id="destructionStyles">
-#destructionButton{border:1px solid #ff9c68;background:#ff6f4d;color:#fff;border-radius:9px;padding:7px 11px;font-weight:750;white-space:nowrap;box-shadow:0 4px 12px #ff6f4d33;transition:transform .18s,filter .18s}
-#destructionButton:hover{filter:brightness(1.1);transform:translateY(-1px)}
-#destructionGame{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 12%,#385e70 0,#132a39 38%,#071018 88%);display:grid;place-items:center;overscroll-behavior:contain;cursor:crosshair}
-#destructionGame[hidden]{display:none!important}
-#destructionCanvas{width:100%;height:100%;touch-action:none;display:block}
-.destructionHud{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #a9d8cf66;border-radius:14px;background:#0a1c2be8;color:#effbf8;box-shadow:0 12px 35px #0006;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;backdrop-filter:blur(12px)}
-.destructionHud strong{color:#ffb17b}.destructionHud button{border:1px solid #d8eee855;border-radius:8px;padding:6px 9px;color:#effbf8;background:#ffffff10;cursor:pointer}.destructionHud button:hover{background:#ffffff22}
-.destructionTouch{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:10px;left:16px}.destructionTouch button{width:58px;height:48px;border-radius:14px;border:1px solid #bfeee377;background:#0a1c2bd9;color:#fff;font-size:21px;touch-action:none}.destructionTouch .hit{background:#ff704dcc;border-color:#ffd2ad88;width:76px}
-@media(max-width:600px){.destructionHud{left:10px;right:10px;transform:none;white-space:normal;justify-content:space-between;font-size:11px}.destructionHud span{max-width:52vw}.destructionTouch{right:16px;justify-content:space-between}.destructionTouch button{width:54px}.destructionTouch .hit{width:88px}}
-@media (prefers-reduced-motion:reduce){#destructionButton{transition:none}}
-</style><style>
-.mapPanel{position:relative;overflow:visible}
-.pingDialogLayer{position:absolute;inset:0;z-index:8;pointer-events:none}
-.pingDialogLayer.below{position:relative;inset:auto;display:block;padding:0 10px 10px}
-.pingDialogCurrent{position:relative;display:grid;gap:7px;padding:8px;pointer-events:auto;border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);border-radius:12px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 10px 28px #122c3828;backdrop-filter:blur(8px)}
-.pingDialogCurrent.overMap{position:absolute;left:0;right:0;top:0;margin:0 8px;pointer-events:none;background:transparent;border:0;box-shadow:none;padding:0}
-.pingDialogCurrent.overMap .pingDialogHeading{display:none}
-.pingDialogMessages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pingDialogCurrent.underMap .pingDialogMessages{grid-template-columns:repeat(2,minmax(0,1fr))}
-.routerBubble{position:relative;left:auto!important;top:auto!important;max-width:min(300px,calc(100vw - 32px));min-width:0;padding:9px 11px;border:1px solid #78bdb1;background:linear-gradient(145deg,#173333f5,#214d4af5);color:#f4fffc;border-radius:11px;font:600 13px/1.35 var(--sans);box-shadow:0 6px 16px #102c3440;overflow-wrap:anywhere;animation:none;opacity:1}
-.routerBubble strong,.routerBubble span{display:block}.routerBubble strong{color:#99eed7;font-size:11px;letter-spacing:.02em;margin-bottom:3px}.pingDialogHeading{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pingDialogClose{pointer-events:auto;border:1px solid var(--edge);border-radius:6px;padding:3px 7px;color:var(--muted);background:var(--surface);font-size:11px}.pingDialogHistory{display:grid;gap:4px;margin:6px 0}.pingDialogHistory details{pointer-events:auto;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--edge);border-radius:8px;padding:4px 8px;font-size:12px}.pingDialogHistory summary{color:var(--muted);cursor:pointer}.pingDialogHistory .routerBubble{margin:5px 0;max-width:none}.pingDialogCurrent.underMap{margin-top:0}.pingDialogCurrent.reduced *{animation:none!important;transition:none!important}@media(max-width:679px){.pingDialogLayer{position:relative;inset:auto;padding:0 10px 10px}.pingDialogCurrent.overMap{position:relative;left:auto;right:auto;top:auto;margin:0;background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);box-shadow:0 10px 28px #122c3828;padding:8px}.pingDialogCurrent.overMap .pingDialogHeading{display:flex}.pingDialogMessages,.pingDialogCurrent.underMap .pingDialogMessages{grid-template-columns:1fr}.routerBubble{max-width:none}}
-@media(prefers-reduced-motion:reduce){.routerBubble{animation:none!important;transition:none!important}.pingDialogCurrent{scroll-behavior:auto}}
+</style><style>header{border-top:5px solid transparent!important;border-image:repeating-linear-gradient(90deg,#176953 0 16px,#ffcf75 16px 21px,#254637 21px 38px,#e86b70 38px 44px) 1!important}#focusToggle{white-space:nowrap}
+#focusPanel[hidden]{display:none}
+#focusPanel{box-sizing:border-box;position:relative;width:min(320px,calc(100% - 24px));margin:12px auto;padding:12px;background:#15282e;color:#edf4f6;border:1px solid #48636a;border-radius:14px;box-shadow:0 10px 24px #08151935}
+#focusPanel .clip-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:12px}
+#focusPanel .clip-head strong{font-size:.875rem}
+#focusClose{border:1px solid #647c82;background:transparent;color:inherit;border-radius:6px;min-height:32px;padding:3px 8px;cursor:pointer}
+#focusPanel video{display:block;width:100%;aspect-ratio:16/9;background:#071317;border-radius:7px}
+#focusPanel .clip-credit{display:block;font-size:.75rem;color:#c0d8dd;margin-top:8px}
+#focusPanel .clip-status{margin:8px 0 0;font-size:.85rem}
+@media(min-width:1350px){#focusPanel{position:fixed;right:16px;top:82px;width:244px;margin:0}#focusPanel:not([hidden])~.wrap{margin-right:270px}}
+body{background-image:radial-gradient(ellipse at 92% 0%,#39876e28,transparent 55%)}</style><style>.atlasScroll{position:relative}.routerBubble{position:absolute;z-index:5;pointer-events:none;background:#173333;color:white;padding:5px 9px;border-radius:10px;font:600 12px/1.3 system-ui;max-width:min(210px,90%);box-shadow:0 2px 6px #0003;animation:quipIn .16s ease,quipOut .24s ease forwards;animation-delay:0s,var(--fade,2s)}.routerBubble:after{content:"";position:absolute;left:var(--tail);bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}.routerBubble.below:after{bottom:auto;top:-5px}@keyframes quipOut{to{opacity:0}}@keyframes quipIn{from{opacity:0}to{opacity:1}}</style><style>
+.pingDialogue{margin:12px 0;min-width:0;container-type:inline-size}
+.pingVoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pingVoice{min-width:0;border:1px solid var(--edge);border-inline-start:3px solid var(--teal);border-radius:11px;padding:10px 12px;color:var(--ink);background:var(--bg);overflow-wrap:anywhere;line-height:1.45}
+.pingVoice:nth-child(2){border-inline-start-color:var(--blue)}
+.pingVoice strong{font:700 .85rem/1.3 var(--mono)}
+.pingVoice p,.pingDialogue details p{margin:4px 0 0}
+.pingDialogue details{margin-top:7px;color:var(--muted);font-size:.875rem}
+.pingDialogue details section{margin:8px 0;padding-inline-start:10px;border-inline-start:2px solid var(--edge)}
+@container(max-width:350px){.pingVoices{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){
+ .pingVoice,.cfgProgress,.issue,.hintbox{animation:workIn .2s ease-out}
+ dialog[open]{animation:dialogArrive .22s cubic-bezier(.2,.8,.2,1)}
+ @keyframes dialogArrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+}
 </style>
-<style id="winterSceneStyles">
-/* Winter set dressing: layered vector shapes keep the study surface crisp while the room moves around it. */
-.winterStage{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#071d2c 0%,#102d3a 46%,#dcecf0 100%);}
-.winterStage::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 82% 18%,rgba(255,195,112,.18),transparent 25%),radial-gradient(ellipse at 74% 40%,rgba(255,184,100,.11),transparent 29%),linear-gradient(110deg,transparent 0 56%,rgba(185,221,233,.1) 72%,transparent 100%);mix-blend-mode:screen;}
-.winterStage::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 16% 12%,rgba(125,224,210,.17),transparent 31%),radial-gradient(circle at 52% 76%,rgba(52,119,139,.15),transparent 38%);opacity:.85;}
-.winterWallLight{position:absolute;width:34vw;height:34vw;right:11vw;top:3vh;border-radius:50%;background:radial-gradient(circle,rgba(255,189,111,.23),rgba(255,168,90,.08) 33%,transparent 72%);filter:blur(14px);mix-blend-mode:screen;animation:wallPulse 4.2s ease-in-out infinite alternate;}
-.winterTree{position:absolute;right:clamp(-40px,2vw,36px);bottom:-12px;width:clamp(170px,20vw,320px);height:clamp(290px,49vh,580px);filter:drop-shadow(-18px 22px 18px rgba(2,15,23,.5));transform-origin:bottom center;animation:treeBreathe 8s ease-in-out infinite alternate;}
-.winterTree .trunk{fill:#4d3427}.winterTree .branch{fill:#123a38;stroke:#0a272c;stroke-width:3}.winterTree .branch.deep{fill:#0a2b31}.winterTree .snow{fill:#e9f4f4;stroke:#b8d5dc;stroke-width:2;filter:drop-shadow(0 5px 3px rgba(13,40,49,.55))}.winterTree .snowShade{fill:#b8d4dc;opacity:.62}
-.winterGarland{position:absolute;left:5vw;right:5vw;top:8px;height:68px;overflow:visible}.winterGarland .wire{fill:none;stroke:#172f39;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 4px 3px rgba(0,0,0,.4))}.winterGarland .bulb{stroke:#fff1c4;stroke-width:2;animation:bulbPulse 3.8s ease-in-out infinite}.winterGarland .bulb:nth-of-type(2){animation-delay:-.8s}.winterGarland .bulb:nth-of-type(3){animation-delay:-1.6s}.winterGarland .bulb:nth-of-type(4){animation-delay:-2.4s}.winterGarland .bulb:nth-of-type(5){animation-delay:-3.2s}.winterGarland .halo{opacity:.55;filter:blur(9px);mix-blend-mode:screen}.winterGarland .warm{fill:#ffb964}.winterGarland .mint{fill:#69e1cd}.winterGarland .rose{fill:#ee7f78}.winterGarland .ice{fill:#a8e3ee}
-.winterSnowCap{position:absolute;left:4vw;right:4vw;top:61px;height:12px;background:linear-gradient(180deg,#f9ffff,#c6e0e5);clip-path:polygon(0 0,100% 0,100% 58%,96% 51%,92% 84%,87% 55%,81% 72%,75% 48%,69% 86%,63% 55%,57% 72%,51% 49%,44% 88%,37% 56%,30% 73%,24% 48%,18% 82%,12% 54%,6% 71%,0 48%);filter:drop-shadow(0 5px 3px rgba(8,34,44,.5));}
-@keyframes wallPulse{to{opacity:.65;transform:scale(1.08)}}@keyframes treeBreathe{to{transform:translateY(-3px) rotate(.35deg)}}@keyframes bulbPulse{0%,100%{opacity:.62;filter:drop-shadow(0 0 2px currentColor)}45%{opacity:1;filter:drop-shadow(0 0 9px currentColor)}70%{opacity:.78;filter:drop-shadow(0 0 4px currentColor)}}
-@media(max-width:700px){.winterTree{right:-88px;opacity:.74;transform:scale(.84);transform-origin:bottom right}.winterGarland{left:1vw;right:1vw}.winterWallLight{right:-20vw;width:60vw;height:60vw}.winterSnowCap{left:1vw;right:1vw}}
-@media(prefers-reduced-motion:reduce){.winterTree,.winterGarland .bulb,.winterWallLight{animation:none}.winterWallLight{opacity:.6}}
-</style>
-</head>
-<body><div class="winterStage" aria-hidden="true"><div class="winterWallLight"></div><svg class="winterGarland" viewBox="0 0 1200 80" preserveAspectRatio="none"><path class="wire" d="M0 16 C180 62 330 4 520 34 S860 64 1200 20"/><g class="halo"><circle class="warm" cx="120" cy="42" r="17"/><circle class="mint" cx="350" cy="24" r="17"/><circle class="rose" cx="600" cy="38" r="17"/><circle class="ice" cx="850" cy="46" r="17"/><circle class="warm" cx="1080" cy="33" r="17"/></g><g><circle class="bulb warm" cx="120" cy="42" r="6"/><circle class="bulb mint" cx="350" cy="24" r="6"/><circle class="bulb rose" cx="600" cy="38" r="6"/><circle class="bulb ice" cx="850" cy="46" r="6"/><circle class="bulb warm" cx="1080" cy="33" r="6"/></g></svg><div class="winterSnowCap"></div><svg class="winterTree" viewBox="0 0 300 560" preserveAspectRatio="xMidYMax meet"><path class="trunk" d="M135 470h35l12 90h-60z"/><path class="branch deep" d="M150 40L54 190h55L20 300h76L5 430h290L204 300h76l-89-110h55z"/><path class="branch" d="M150 65L80 195h40L48 295h53L32 408h236l-72-113h53l-72-100h40z"/><path class="snow" d="M150 42l-20 38-17 26 29-8 22 5 26 7-17-28zM96 191l-27 21 29 1 32-9 24 11 28-4 30 8-17-22-35-12-29 10zM67 298l-32 28 44-1 35-11 38 14 46-9 52 13-27-30-52-12-37 14zM31 410l-21 22 53-2 38-14 48 13 54-13 68 13-29-24-54-9-41 10-49-12z"/><path class="snowShade" d="M73 221l36-5 27 8-41 11zm-35 106l51-9 36 11-56 12zm-12 98l69-10 48 12-73 14z"/></svg></div><header class="bar"><div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#135c66"/><path d="M7 22L15 9l10 12H7" fill="none" stroke="#90eed5" stroke-width="2"/><g fill="#eafffb"><circle cx="7" cy="22" r="3"/><circle cx="15" cy="9" r="3"/><circle cx="25" cy="21" r="3"/></g></svg>Практика сетей</div><nav><button id="practiceNav">Тренировка 1</button><button id="examNav">КР 1</button><button id="freeNav">Свободный стенд</button><button id="labsNav">Лабораторные</button><button disabled title="Ожидаем материалы">Тренировка 2</button><button disabled title="Ожидаем билеты">КР 2</button></nav><button type="button" class="themeSwitch" id="themeSwitch">☾</button><button class="help" id="help">Справка</button><button id="destructionButton" type="button">Разъебать эту залупу</button></header>
+<link rel="stylesheet" href="winter.css"><link rel="stylesheet" href="break.css"></head>
+<body><header class="bar"><div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#135c66"/><path d="M7 22L15 9l10 12H7" fill="none" stroke="#90eed5" stroke-width="2"/><g fill="#eafffb"><circle cx="7" cy="22" r="3"/><circle cx="15" cy="9" r="3"/><circle cx="25" cy="21" r="3"/></g></svg>Практика сетей</div><nav><button id="practiceNav">Тренировка 1</button><button id="examNav">КР 1</button><button id="freeNav">Свободный стенд</button><button id="labsNav">Лабораторные</button><button disabled title="Ожидаем материалы">Тренировка 2</button><button disabled title="Ожидаем билеты">КР 2</button></nav><button type="button" class="themeSwitch" id="themeSwitch">☾</button><button class="help" id="help">Справка</button><button type="button" id="focusToggle" aria-expanded="false" aria-controls="focusPanel">Фоновое видео</button></header>
+<section id="focusPanel" aria-label="Фоновое видео" hidden>
+  <div class="clip-head"><strong>Снег в хвойном лесу</strong><button type="button" id="focusClose" aria-label="Закрыть фоновое видео">Закрыть</button></div>
+  <video id="focusVideo" aria-label="Снегопад в лесу Канады" muted loop playsinline controls preload="none"></video>
+  <span id="focusStatus" class="clip-status" role="status" hidden></span>
+  <a class="clip-credit" href="https://commons.wikimedia.org/wiki/File:Snow_falls_on_evergreens_protected_by_a_rocky_outcrop.webm" target="_blank" rel="noopener noreferrer">Съёмка Extemporalist · CC0</a>
+</section>
 <div class="wrap"><div class="layout"><aside><div class="asideTop" id="sideTitle"></div><div class="sideList" id="menu"></div><select class="sideSelect" id="mobileMenu" aria-label="Выбрать тему"></select><p class="sideNote" id="sideNote"></p></aside><main id="main"></main></div></div>
 <dialog id="dialog" class="dial"><div id="dialogBody"></div></dialog>
 <script>
-const VARIANTS={1:['addr','fw','ospf','vrrp'],2:['addr','ospf','nssa','bfdO','dpi'],3:['addr','fw','vrrp','track','ha'],4:['addr','fw','ospf','qos'],5:['addr','ospf','dpi','classes'],6:['addr','fw','ospf','nssa','vrrp'],7:['addr','ospf','bfdO','vrrp'],8:['addr','fw','ha','qos'],9:['addr','dpi','bfdS','vrrp','track'],10:['addr','fw','ospf','bfdO','vrrp']};
+const VARIANTS={1:['addr','fw','ospf','bfdO','vrrp'],2:['addr','ospf','nssa','bfdO','dpi'],3:['addr','fw','vrrp','track','ha'],4:['addr','fw','ospf','qos'],5:['addr','ospf','dpi','classes'],6:['addr','fw','ospf','nssa','vrrp'],7:['addr','ospf','bfdO','vrrp'],8:['addr','fw','ha','qos'],9:['addr','dpi','bfdS','vrrp','track'],10:['addr','fw','ospf','bfdO','vrrp']};
 const titles={addr:'Адресация',fw:'Зоны и NAT',dmz:'Доступ в DMZ',ospf:'OSPF',nssa:'NSSA и virtual-link',bfdO:'BFD для OSPF',bfdS:'BFD для статики',bfdB:'BFD для iBGP',vrrp:'VRRP',track:'VRRP Track',ha:'DHCP HA и сессии FW',dpi:'DPI',qos:'Базовый QoS',classes:'QoS class-map',mix:'МЭ с OSPF и BFD'};
+const labForTopic={fw:1,dpi:2,ospf:3,nssa:4,bfdO:9,bfdS:9,bfdB:9,qos:10,classes:11,vrrp:12,track:12,ha:13};
+const variantPlans={
+  1:'ЛР1 · зоны и NAT → ЛР3 · OSPF → ЛР9 · BFD для OSPF → ЛР12 · VRRP. PC1 получает адрес в отдельном этапе адресации.',
+  8:'Адресация → ЛР1 · LAN / WAN / DMZ и ICMP → ЛР13 · DHCP и сохранение сессий → ЛР10 · QoS. В DHCP-этапе PC1 получает адрес автоматически, его шлюзом остаётся VIP. Направления firewall и направление QoS проверяются отдельно.',
+  10:'ЛР1 · зоны и NAT → ЛР3 · OSPF → ЛР9 · BFD → ЛР12 · VRRP. Каждый этап проверяется отдельно.'
+};
 const b=(name,...sub)=>({name,sub});
 function workstation(name,os,goal,tree,checks,hint,extra={}){return {name,os,goal,tree,checks,hint,...extra}}
 const v=(...args)=>workstation(args[0],'Eltex vESR',...args.slice(1));
@@ -1981,7 +1972,7 @@ function drawLabs(){
 }
 let packetTrace=null,packetSerial=0;
 function packetRecord(nodes,ok,reason,ip=''){
- packetTrace={nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),device:current().name};pingTalk(packetTrace,ip);
+ packetTrace={nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),stage:stage(),device:current().name};pingTalk(packetTrace,ip);
 }
 function freePingTrace(origin,ip){
  const all=freeModule().devices.flatMap(d=>freeAddresses(d).map(a=>({...a,d})));
@@ -2028,7 +2019,8 @@ function lessonPing(m,d,ip,ok,reason=''){
 function paintPacket(map=$('map'),note=$('pingNote')){
  const t=packetTrace;
  if(!map||!note)return;
- if(!t||t.module!==moduleNow()||t.view!==store.view||t.device!==current().name){note.textContent='';map.querySelectorAll('.pingGood,.pingBad').forEach(p=>p.classList.remove('pingGood','pingBad'));map.querySelector('.echoDot')?.remove();map.querySelector('.echoStop')?.classList.remove('echoStop');delete map.dataset.packet;return}
+ if(!t||t.module!==moduleNow()||t.stage!==stage()||t.view!==store.view||t.device!==current().name){window.setWinterSignal?.(false,false);note.textContent='';map.parentElement.querySelector('[data-ping-dialogue]')?.remove();map.querySelectorAll('.pingGood,.pingBad').forEach(p=>p.classList.remove('pingGood','pingBad'));map.querySelector('.echoDot')?.remove();map.querySelector('.echoStop')?.classList.remove('echoStop');delete map.dataset.packet;return}
+ window.setWinterSignal?.(t.ok,!t.ok);
  if(map.dataset.packet===String(t.serial)&&map.querySelector('[data-packet-marker]'))return;
  map.querySelectorAll('.pingGood,.pingBad,.echoStop').forEach(n=>n.classList.remove('pingGood','pingBad','echoStop'));map.querySelector('[data-packet-marker]')?.remove();
  map.dataset.packet=String(t.serial);speakOnMap(map,t);
@@ -2041,12 +2033,13 @@ function paintPacket(map=$('map'),note=$('pingNote')){
  const marker=document.createElementNS(svg.namespaceURI,'g');marker.dataset.packetMarker='1';svg.append(marker);
  const end=()=>{dot.remove();hops.filter(Boolean).forEach(([path])=>path.classList.add('pingGood'));if(t.failedEdge)map.querySelector('[data-edge="'+CSS.escape(t.failedEdge)+'"] .edgeVisible')?.classList.add('pingBad');if(!t.ok)map.querySelector('[data-node="'+CSS.escape(nodes.at(-1))+'"]')?.classList.add('echoStop')};
  if(!hops.length||hops.some(h=>!h)||matchMedia('(prefers-reduced-motion: reduce)').matches){end();return}
- const start=performance.now();
+ const lengths=hops.map(([path])=>path.getTotalLength());
+ const start=t.started;
  function frame(now){
   if(!dot.isConnected)return;
   const time=(now-start)/650,i=Math.floor(time);
   if(i>=hops.length){end();return}
-  const [path,reverse]=hops[i],f=time-i,p=path.getPointAtLength(path.getTotalLength()*(reverse?1-f:f));
+  const [path,reverse]=hops[i],f=time-i,p=path.getPointAtLength(lengths[i]*(reverse?1-f:f));
   path.classList.add('pingGood');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
@@ -2108,12 +2101,22 @@ function refreshConsole({switchDevice=false,caret=null,focus=false}={}){
  }
  $('terminalHead').innerHTML=terminalHeader(d,st);
  document.querySelector('.prompt').textContent=prompt$(d);
- if(switchDevice||screen.dataset.count!==String(st.log.length)||screen.dataset.last!==(st.log.at(-1)?.[1]||'')){
-  screen.innerHTML=st.log.map(([kind,txt])=>'<div class="'+esc(kind)+'">'+esc(txt)+'</div>').join('')||
-   '<div class="termReady">'+(d.os==='ALT Linux'?'Сессия root.':d.os==='Eltex vESR'?'Вход в настройки: configure':'Вход в настройки: configure terminal')+'</div>';
-  screen.dataset.count=String(st.log.length);
-  screen.dataset.last=st.log.at(-1)?.[1]||'';
-  screen.scrollTop=screen.scrollHeight;
+ const lastEntry=screen.lastElementChild?.logEntry;
+ const retained=lastEntry?st.log.indexOf(lastEntry):-1;
+ if(switchDevice||!lastEntry||retained!==st.log.length-1){
+  const follow=screen.scrollHeight-screen.scrollTop-screen.clientHeight<24;
+  if(switchDevice||retained<0)screen.replaceChildren();
+  else while(screen.childElementCount>retained+1)screen.firstElementChild.remove();
+  for(const entry of st.log.slice(switchDevice||retained<0?0:retained+1)){
+   const row=document.createElement('div');
+   row.logEntry=entry;row.className=entry[0];row.textContent=entry[1];screen.append(row);
+  }
+  if(!st.log.length){
+   const ready=document.createElement('div');ready.className='termReady';
+   ready.textContent=d.os==='ALT Linux'?'Сессия root.':d.os==='Eltex vESR'?'Вход в настройки: configure':'Вход в настройки: configure terminal';
+   screen.replaceChildren(ready);
+  }
+  if(switchDevice||follow)screen.scrollTop=screen.scrollHeight;
  }
  const statusChanged=m.devices.some(x=>$('termTabs').querySelector('[data-dev="'+CSS.escape(x.name)+'"]')?.dataset.ready!==String(!m.free&&savedAll(x,m)));
  if(switchDevice||statusChanged){
@@ -2448,16 +2451,17 @@ function pickDevice(name){
  s.device=name;s.hint='';s.hints=0;s.note='';
  if($('taskHint')?.querySelector('p'))$('taskHint').querySelector('p').textContent=current().hint;
  if($('tabChoices'))$('tabChoices').replaceChildren();
- save();scrollAction(()=>refreshWorkspace({switchDevice:true}));
+ save();scrollAction(()=>refreshWorkspace({switchDevice:true,focus:true}));
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('terminalHead').animate?.([{opacity:.55},{opacity:1}],{duration:180});
 }
 function viewExamLobby(){
  updateMenu(null);
  const t=store.ticket;
- $('main').innerHTML='<div class="hero"><h1>Пробная КР № 1</h1><p>Выбери билет. На работу отводится 80 минут.</p></div>'+
+ $('main').innerHTML='<div class="hero"><h1>Пробная КР № 1</h1><p>Выбери билет. На работу отводится 80 минут. Сначала адресация и шлюзы, затем протоколы, проверки и отказоустойчивость.</p></div>'+ 
  '<div class="ticketgrid">'+Object.entries(VARIANTS).map(([k,arr])=>'<button class="ticket '+(+k===t?'on':'')+'" data-ticket="'+k+'"><strong>Вариант '+k+'</strong><span>'+arr.slice(1).map(x=>esc(titles[x])).join(' · ')+'</span></button>').join('')+'</div>'+
- '<section class="examBrief panel pad"><h2>Вариант '+t+'</h2><ol>'+VARIANTS[t].map(topic=>{
+ '<section class="examBrief panel pad"><h2>Вариант '+t+'</h2><p class="variantPlan">'+esc(variantPlans[t]||'Каждая тема идёт отдельным этапом. Сверяй адреса, шлюз, протокол и итоговую проверку.')+'</p><ol>'+VARIANTS[t].map(topic=>{
  const c={title:makeBank(0)[topic].desc};
- return '<li><strong>'+esc(titles[topic])+'</strong> · '+esc(c.title)+'</li>';
+ return '<li><strong>'+esc(titles[topic])+'</strong>'+(labForTopic[topic]?' <small>ЛР '+labForTopic[topic]+'</small>':'')+' · '+esc(c.title)+'</li>';
  }).join('')+'</ol><div class="actions"><button id="start" class="primary">Начать вариант '+t+'</button></div></section>';
  $('main').querySelectorAll('[data-ticket]').forEach(x=>x.onclick=()=>scrollAction(()=>{store.ticket=+x.dataset.ticket;save();render()}));
  $('start').onclick=()=>{
@@ -2529,7 +2533,7 @@ function render(focus=false){
  updateMenu(m.id);
  const map='<section class="panel mapPanel"><div class="mapHead"><h2>Топология</h2><div class="mapActions"><button type="button" id="mapOpen">Открыть схему</button>'+
  (store.view==='practice'?'<button type="button" id="labMap">Схемы из ЛР</button>':'')+
- '</div></div><div class="atlasScroll" id="map"></div><div class="pingDialogLayer" aria-live="polite"></div><p id="pingNote" aria-live="polite"></p><div id="portFocus" hidden></div></section>';
+ '</div></div><div class="atlasScroll" id="map"></div><p id="pingNote" aria-live="polite"></p><div id="portFocus" hidden></div></section>';
  const addr='<details class="panel pad taskBrief" id="workspaceAddresses"><summary>Адреса и интерфейсы</summary>'+tableGrid(['Узел','Интерфейс','Значение'],atlasRows(m))+'</details>';
  $('main').innerHTML='<header class="workspaceHeader"><div><p class="crumb">'+
  (m.free?'':store.view==='exam'?'Пробная КР № 1 · Вариант '+store.exam.ticket:'Тренировка · КР № 1')+'</p>'+
@@ -2820,38 +2824,6 @@ function packetWalk(m,origin,ip){
  packetRecord(nodes,ok,reason,ip);packetTrace.failedEdge=failedEdge;return ok;
 }
 
-/* Local destruction mini-game. It overlays the trainer and never mutates the task model. */
-const destructionState={open:false,raf:0,keys:new Set(),debris:[],player:null,ground:0,restore:null,paused:false,aim:{x:0,y:0}};
-function destructionScene(){
- if(destructionState.open)return;
- const active=document.activeElement;
- const editor=document.querySelector('#commandLine');
- destructionState.restore={active,scrollX:scrollX,scrollY:scrollY,draft:editor?.value||'',editor};
- const layer=document.createElement('div');layer.id='destructionGame';
- layer.innerHTML='<canvas id="destructionCanvas" aria-label="Игровой режим разрушения"></canvas><div class="destructionHud"><strong>Режим разрушения</strong><span>A/D или ←/→ — бег · Space/W — прыжок · клик/удар — разбить</span><button type="button" id="destructionPause">Пауза</button><button type="button" id="destructionRestore">Собрать обратно</button></div><div class="destructionTouch"><button type="button" data-move="-1" aria-label="Влево">←</button><button type="button" data-move="1" aria-label="Вправо">→</button><button type="button" data-jump="1" aria-label="Прыжок">↑</button><button type="button" class="hit" id="destructionHit">Удар</button></div>';
- document.body.append(layer);destructionState.open=true;
- const canvas=layer.querySelector('canvas'),ctx=canvas.getContext('2d');
- const resize=()=>{const d=Math.min(2,devicePixelRatio||1);canvas.width=innerWidth*d;canvas.height=innerHeight*d;ctx.setTransform(d,0,0,d,0,0);destructionState.ground=innerHeight-120;if(destructionState.player)destructionState.player.y=Math.min(destructionState.player.y,destructionState.ground-42)};
- resize();addEventListener('resize',resize,{passive:true});
- destructionState.player={x:Math.max(60,innerWidth*.18),y:destructionState.ground-42,vx:0,vy:0,onGround:true,face:1,hit:0};
- const platforms=[];document.querySelectorAll('.panel,.mapbox,.terminal,.routerBubble').forEach((el,i)=>{const r=el.getBoundingClientRect();if(r.width>40&&r.height>20&&r.bottom>0&&r.top<innerHeight)platforms.push({x:r.left,y:Math.max(90,r.top),w:r.width,h:Math.min(48,r.height),label:(el.querySelector('h2,h3')?.textContent||el.className||'панель').slice(0,24),broken:0});});
- if(!platforms.length)platforms.push({x:innerWidth*.35,y:destructionState.ground-80,w:innerWidth*.3,h:38,label:'ПАНЕЛЬ',broken:0});
- destructionState.platforms=platforms;
- const keydown=e=>{if(e.key==='Escape'){e.preventDefault();destructionClose();return}if(e.key==='p'||e.key==='P'){e.preventDefault();destructionTogglePause();return}if(['ArrowLeft','ArrowRight','a','d','A','D',' ','w','W','e','E'].includes(e.key)){e.preventDefault();destructionState.keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==='e')destructionHit()}};
- const keyup=e=>destructionState.keys.delete(e.key.toLowerCase());
- addEventListener('keydown',keydown);addEventListener('keyup',keyup);layer._cleanup=()=>{removeEventListener('resize',resize);removeEventListener('keydown',keydown);removeEventListener('keyup',keyup)};
- layer.querySelector('#destructionRestore').onclick=destructionClose;layer.querySelector('#destructionHit').onclick=destructionHit;layer.querySelector('#destructionPause').onclick=destructionTogglePause;
- canvas.addEventListener('pointermove',e=>{destructionState.aim={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointerdown',e=>{if(e.button===0){destructionState.aim={x:e.clientX,y:e.clientY};destructionHit()}});
- layer.querySelectorAll('[data-move]').forEach(b=>{const dir=+b.dataset.move,start=e=>{e.preventDefault();destructionState.keys.add(dir<0?'arrowleft':'arrowright')},stop=e=>{e.preventDefault();destructionState.keys.delete(dir<0?'arrowleft':'arrowright')};b.addEventListener('pointerdown',start);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop))});layer.querySelector('[data-jump]').addEventListener('pointerdown',e=>{e.preventDefault();if(destructionState.player?.onGround){destructionState.player.vy=-11;destructionState.player.onGround=false}});
- const frame=()=>{if(!destructionState.open)return;const p=destructionState.player;if(!destructionState.paused){const left=destructionState.keys.has('arrowleft')||destructionState.keys.has('a'),right=destructionState.keys.has('arrowright')||destructionState.keys.has('d');p.vx+=(right?0.9:0)-(left?0.9:0);p.vx*=.82;p.vx=Math.max(-7,Math.min(7,p.vx));if(p.vx)p.face=p.vx>0?1:-1;if((destructionState.keys.has(' ')||destructionState.keys.has('w'))&&p.onGround){p.vy=-11;p.onGround=false;destructionState.keys.delete(' ')}p.vy=Math.min(14,p.vy+.5);p.x=Math.max(18,Math.min(innerWidth-38,p.x+p.vx));p.y+=p.vy;if(p.y>=destructionState.ground-42){p.y=destructionState.ground-42;p.vy=0;p.onGround=true}p.hit=Math.max(0,p.hit-1);destructionState.debris.forEach(d=>{d.x+=d.vx;d.y+=d.vy;d.vx*=.99;d.vy+=.28;d.rot+=d.vr;d.life--});destructionState.debris=destructionState.debris.filter(d=>d.life>0)}destructionDraw(ctx);destructionState.raf=requestAnimationFrame(frame)};
- frame();
-}
-function destructionTogglePause(){if(!destructionState.open)return;destructionState.paused=!destructionState.paused;const b=document.querySelector('#destructionPause');if(b)b.textContent=destructionState.paused?'Продолжить':'Пауза'}
-function destructionHit(){if(!destructionState.open||destructionState.paused)return;const p=destructionState.player;const aimX=destructionState.aim.x||p.x+p.face*80;const reach=Math.max(38,Math.min(150,Math.abs(aimX-(p.x+16))));const hitX=p.x+p.face*reach;let target=destructionState.platforms.find(o=>!o.broken&&hitX>o.x-25&&hitX<o.x+o.w+25&&Math.abs((p.y+20)-(o.y+o.h))<100);if(target){target.broken=1;target.vx=p.face*2.8;target.vy=-5;for(let i=0;i<16&&destructionState.debris.length<100;i++)destructionState.debris.push({x:target.x+target.w*.5,y:target.y+target.h*.5,vx:p.face*(Math.random()*5+1)+(Math.random()-.5)*3,vy:-Math.random()*8-2,rot:0,vr:(Math.random()-.5)*.45,life:90,text:i%3?'NET':'✦'})}p.hit=10}
-function destructionDraw(ctx){ctx.clearRect(0,0,innerWidth,innerHeight);const g=ctx.createLinearGradient(0,0,0,innerHeight);g.addColorStop(0,'#132b3b');g.addColorStop(1,'#071018');ctx.fillStyle=g;ctx.fillRect(0,0,innerWidth,innerHeight);ctx.fillStyle='#b7d9df18';for(let i=0;i<30;i++){const x=(i*97)%innerWidth;ctx.fillRect(x,70+(i*43)%Math.max(80,innerHeight-170),2,2)}ctx.fillStyle='#111d26';ctx.fillRect(0,destructionState.ground,innerWidth,innerHeight-destructionState.ground);destructionState.platforms.forEach(o=>{if(o.broken)return;ctx.fillStyle='#224753';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.strokeStyle='#69e1cd';ctx.lineWidth=2;ctx.strokeRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#d9f6f2';ctx.font='12px system-ui';ctx.fillText(o.label,o.x+8,o.y+22)});const p=destructionState.player;ctx.save();ctx.translate(p.x+16,p.y+20);ctx.scale(p.face,1);ctx.fillStyle=p.hit?'#ff9a63':'#ffcf78';ctx.fillRect(-13,-20,26,30);ctx.fillStyle='#152d39';ctx.fillRect(-8,-29,16,9);ctx.fillStyle='#69e1cd';ctx.fillRect(-8,10,7,10);ctx.fillRect(2,10,7,10);if(p.hit){ctx.strokeStyle='#ffd49a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(10,-5);ctx.lineTo(31,-14);ctx.stroke()}ctx.restore();destructionState.debris.forEach(d=>{ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot);ctx.fillStyle='#ffb17b';ctx.font='bold 13px system-ui';ctx.fillText(d.text,0,0);ctx.restore()})}
-function destructionClose(){const layer=document.querySelector('#destructionGame');if(!layer)return;layer._cleanup?.();cancelAnimationFrame(destructionState.raf);const r=destructionState.restore;destructionState.open=false;layer.remove();if(r?.editor){r.editor.value=r.draft;r.editor.dispatchEvent(new Event('input',{bubbles:true}));}scrollTo(r?.scrollX||0,r?.scrollY||0);if(r?.active?.isConnected)r.active.focus({preventScroll:true});}
-$('destructionButton')?.addEventListener('click',destructionScene);
-
 function applyTheme(){
  const dark=store.theme==='dark'||(!store.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
  document.documentElement.dataset.theme=dark?'dark':'light';
@@ -2903,69 +2875,42 @@ function pingTalk(t,ip){
  const reason=t.reason||'';
  const key=t.ok?(same&&!previousPing.ok?'repair':'reply'):same&&!previousPing.ok&&previousPing.reason===reason?'repeat':/выключен|линк|кабел/i.test(reason)?'cable':/маршрут|шлюз/i.test(reason)?'route':/зон|отбро|фильтр/i.test(reason)?'wall':'fail';
  previousPing={...t,ip};t.speech=[pickQuip('ask'),pickQuip(key)];t.started=performance.now();
+ const history=pingHistory(t);history.push({...t,ip});if(history.length>10)history.shift();
 }
-function speakOnMap(map,t){
- const host=map?.parentElement;
- if(!host||!t?.speech?.length)return;
- let layer=host.querySelector('.pingDialogLayer');
- if(!layer){layer=document.createElement('div');layer.className='pingDialogLayer';host.append(layer)}
- // Keep older exchanges available without letting them cover the active pair.
- const active=layer.querySelector('.pingDialogCurrent');
- if(active){
-  const history=layer.querySelector('.pingDialogHistory')||layer.appendChild(Object.assign(document.createElement('div'),{className:'pingDialogHistory'}));
-  const item=document.createElement('details');
-  const summary=document.createElement('summary');summary.textContent=active.dataset.title||'Предыдущий обмен';
-  const copy=document.createElement('div');copy.innerHTML=active.querySelector('.pingDialogMessages')?.innerHTML||'';
-  item.append(summary,copy);history.prepend(item);active.remove();
- }
- layer.classList.remove('below');
- const current=document.createElement('section');current.className='pingDialogCurrent';current.dataset.title='Последний ping';
- const heading=document.createElement('div');heading.className='pingDialogHeading';heading.innerHTML='<span>Обмен при ping</span>';
- const close=document.createElement('button');close.type='button';close.className='pingDialogClose';close.textContent='Закрыть';close.setAttribute('aria-label','Закрыть реплики');
- close.onclick=()=>current.remove();heading.append(close);
- const messages=document.createElement('div');messages.className='pingDialogMessages';
- const path=t.nodes||[],source=path[0]||t.device||'Источник',target=path.at(-1)||source;
- const labels=[['Отправитель · '+source,t.speech[0]],['Получатель · '+target,t.speech[1]]];
- for(const [label,text] of labels){
-  const card=document.createElement('article');card.className='routerBubble';
-  const who=document.createElement('strong');who.textContent=label;
-  const body=document.createElement('span');body.textContent=text;
-  card.append(who,body);messages.append(card);
- }
- current.append(heading,messages);layer.prepend(current);
- const cards=[...messages.children];
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduced)current.classList.add('reduced');
- requestAnimationFrame(()=>{
-  const panel=host.getBoundingClientRect(),mapRect=map.getBoundingClientRect();
-  const nodeFor=name=>map.querySelector('[data-node="'+CSS.escape(name)+'"] rect')?.getBoundingClientRect();
-  const sourceRect=nodeFor(source),targetRect=nodeFor(target)||sourceRect;
-  const gap=10, margin=8;
-  const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-  const fits=(x,y,w,h)=>x>=margin&&y>=margin&&x+w<=panel.width-margin&&y+h<=panel.height-margin;
-  const place=(card,rect,side)=>{
-   const w=card.offsetWidth,h=card.offsetHeight;
-   const x=side==='left'?rect.left-panel.left-w-gap:rect.right-panel.left+gap;
-   const y=Math.max(margin,Math.min(rect.top-panel.top,panel.height-h-margin));
-   return {left:x,top:y,right:x+w,bottom:y+h,w,h};
-  };
-  let first,second;
-  if(panel.width>=680&&sourceRect&&targetRect){
-   const fCandidates=['right','left','below'].map(side=>place(cards[0],sourceRect,side));
-   const sCandidates=['left','right','below'].map(side=>place(cards[1],targetRect,side));
-   for(const f of fCandidates){for(const s of sCandidates){if(fits(f.left,f.top,f.w,f.h)&&fits(s.left,s.top,s.w,s.h)&&!intersects(f,s)){first=f;second=s;break} }if(first)break}
-  }
-  if(first&&second){
-   current.classList.add('overMap');
-   cards[0].style.left=first.left+'px';cards[0].style.top=first.top+'px';
-   cards[1].style.left=second.left+'px';cards[1].style.top=second.top+'px';
-  }else{
-   layer.classList.add('below');
-   current.classList.add('underMap');
-  }
- });
+const pingHistories=new WeakMap();
+function pingHistory(trace){
+ const session=stage();
+ let histories=pingHistories.get(session);
+ if(!histories){histories=new Map();pingHistories.set(session,histories)}
+ if(!histories.has(trace.device))histories.set(trace.device,[]);
+ return histories.get(trace.device);
 }
-
+function pingVoices(trace){
+ const route=trace.nodes,start=route[0];
+ const destination=trace.destination || (trace.ok&&route.length>1&&route.at(-1)===start
+  ?route[Math.floor(route.length/2)]:route.at(-1));
+ return [[start,trace.speech[0]],[destination,trace.speech[1]]];
+}
+function speakOnMap(map,trace){
+ let dialogue=map.parentElement.querySelector('[data-ping-dialogue]');
+ if(!dialogue){
+  dialogue=document.createElement('section');
+  dialogue.className='pingDialogue';
+  dialogue.dataset.pingDialogue='';
+  dialogue.setAttribute('aria-label','Диалог устройств');
+  map.after(dialogue);
+ }
+ const history=pingHistory(trace);
+ const voices=pingVoices(trace);
+ dialogue.innerHTML='<div class="pingVoices">'+voices.map(([name,words])=>'<div class="pingVoice"><strong>'+esc(name)+'</strong><p>'+esc(words)+'</p></div>').join('')+'</div>';
+ if(history.length>1){
+  const previous=document.createElement('details');
+  previous.innerHTML='<summary>Предыдущие пинги ('+(history.length-1)+')</summary>'+
+   history.slice(0,-1).reverse().map(item=>'<section><b>'+esc(item.ip||item.nodes.join(' → '))+'</b>'+
+   pingVoices(item).map(([name,words])=>'<p><strong>'+esc(name)+'</strong> · '+esc(words)+'</p>').join('')+'</section>').join('');
+  dialogue.append(previous);
+ }
+}
 function memoryResult(m){
  if(store.view!=='practice')return '';
  const st=stage(m);
@@ -2987,6 +2932,51 @@ Object.assign(quips,{
  typo:'CLI сделал глубокий вдох.|Гирлянда горит, консоль задаёт вопросы.|Команда пришла без приглашения.|Клавиша рядом сидела, бывает.|Терминал поднял одну бровь.|Тут даже автодополнение притихло.|Синтаксис взял тайм-аут.|Маршрутизатор уточняет жанр произведения.|Клава показания дала, теперь твоя очередь.|Парсер долго смотрел в окно.'
 });
 function winterMeme(cmd){const c=cmd.toLowerCase();return pickQuip(c.includes('ospf')?'ospf':c.includes('address')?'address':c.includes('vc-id')?'vc':c.includes('interface')?'port':'typo')}
+function setupBackgroundVideo() {
+ const panel = $('focusPanel');
+ const video = $('focusVideo');
+ const toggle = $('focusToggle');
+ const close = $('focusClose');
+ const status = $('focusStatus');
+
+ function closePanel() {
+  video.pause();
+  panel.hidden = true;
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.focus();
+ }
+
+ function openPanel() {
+  panel.hidden = false;
+  toggle.setAttribute('aria-expanded', 'true');
+  status.hidden = true;
+  if (!video.hasAttribute('src') || video.error) video.src = 'media/snowfall.mp4';
+  video.play().catch(() => {
+   if (panel.hidden || video.error || !video.paused) return;
+   status.textContent = 'Чтобы начать, нажми кнопку воспроизведения.';
+   status.hidden = false;
+  });
+  close.focus({preventScroll: true});
+ }
+
+ toggle.addEventListener('click', () => panel.hidden ? openPanel() : closePanel());
+ close.addEventListener('click', closePanel);
+ panel.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+   event.stopPropagation();
+   closePanel();
+  }
+ });
+ video.addEventListener('playing', () => { status.hidden = true; });
+ video.addEventListener('error', () => {
+  status.textContent = 'Ролик не загрузился. Закрой и открой видео ещё раз.';
+  status.hidden = false;
+ });
+ document.addEventListener('visibilitychange', () => {
+  if (document.hidden) video.pause();
+ });
+}
+setupBackgroundVideo();
 applyTheme();setInterval(tick,1000);timedOut();render();
 
-</script></body></html>
+</script><script src="winter.js"></script><script src="break.js"></script></body></html>

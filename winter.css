@@ -1,0 +1,40 @@
+/* Decorative winter layer. It stays behind the workbench and never captures input. */
+body{position:relative;isolation:isolate;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-3;pointer-events:none;background:
+ radial-gradient(circle at 8% 18%,rgba(108,192,209,.16),transparent 25rem),
+ radial-gradient(circle at 92% 10%,rgba(255,187,112,.14),transparent 22rem),
+ linear-gradient(180deg,#0d1b27 0%,#152632 48%,#e9f1f0 100%);opacity:.2}
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(90deg,rgba(8,21,30,.22),transparent 22%,transparent 78%,rgba(8,21,30,.18));mix-blend-mode:multiply}
+[data-theme=dark] body::before{opacity:.55}
+.bar{border-top:0!important;border-image:none!important;box-shadow:0 6px 24px rgba(4,17,25,.18)}
+.wrap{position:relative;z-index:1}
+.winter-scene{position:fixed;inset:65px 0 0;z-index:0;pointer-events:none;overflow:hidden;opacity:.78}
+.winter-scene::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(17,35,43,.4),transparent 26%,transparent 76%,rgba(17,35,43,.3)),url("assets/winter-forest.webp") right center/auto 100% no-repeat;opacity:.13;filter:saturate(.7) contrast(1.05)}
+.winter-rack{position:absolute;right:4.5vw;top:8%;width:min(310px,25vw);height:64%;border:5px solid rgba(22,42,50,.46);border-radius:16px;background:linear-gradient(90deg,rgba(10,23,29,.22),rgba(70,102,107,.13),rgba(9,22,28,.32));box-shadow:inset 0 0 0 2px rgba(208,236,231,.12),0 25px 60px rgba(7,22,28,.18);transform:perspective(550px) rotateY(-7deg)}
+.winter-rack::before,.winter-rack::after{content:"";position:absolute;left:8%;right:8%;height:28%;border:2px solid rgba(177,211,211,.16);border-radius:8px;box-shadow:inset 0 0 26px rgba(2,10,14,.45)}
+.winter-rack::before{top:12%}.winter-rack::after{bottom:12%}
+.rack-leds{position:absolute;inset:15% 14%;display:grid;grid-template-columns:repeat(8,1fr);align-content:space-between;gap:26px 8px}
+.rack-leds i{display:block;width:6px;height:6px;border-radius:50%;background:#56e4bc;box-shadow:0 0 8px 2px rgba(86,228,188,.72);opacity:.7}
+.rack-leds i:nth-child(5n){background:#ffc078;box-shadow:0 0 9px 2px rgba(255,192,120,.7)}
+.rack-cables{position:absolute;inset:0;overflow:hidden;opacity:.72}
+.rack-cable{position:absolute;left:-30%;height:2px;transform-origin:left center;border-radius:99px;background:var(--wire,#4c9f96);box-shadow:0 0 7px color-mix(in srgb,var(--wire,#4c9f96) 58%,transparent)}
+.rack-cable:nth-child(1){top:24%;width:145%;transform:rotate(12deg)}.rack-cable:nth-child(2){top:38%;width:160%;transform:rotate(-8deg);--wire:#b77b56}.rack-cable:nth-child(3){top:52%;width:132%;transform:rotate(18deg);--wire:#6e8fd0}.rack-cable:nth-child(4){top:67%;width:153%;transform:rotate(-15deg);--wire:#e3b969}.rack-cable:nth-child(5){top:81%;width:140%;transform:rotate(9deg);--wire:#4fbaaa}
+.winter-scene.signal-good .rack-leds i{background:#5ef0b9;box-shadow:0 0 11px 4px rgba(94,240,185,.88);animation:goodBlink 1.4s ease-in-out infinite}
+.winter-scene.signal-bad .rack-leds i{background:#ff7268;box-shadow:0 0 12px 4px rgba(255,114,104,.82);animation:sparkBlink .22s steps(2,end) infinite}
+.winter-scene.signal-bad .rack-cable{filter:brightness(1.7);animation:cableJitter .26s ease-in-out infinite alternate}
+.winter-tree{position:absolute;left:-2vw;bottom:2%;width:min(390px,28vw);height:76%;filter:drop-shadow(18px 22px 18px rgba(8,26,32,.22));transform-origin:bottom center}
+.winter-tree::before{content:"";position:absolute;left:45%;bottom:0;width:12%;height:40%;border-radius:40% 40% 12% 12%;background:linear-gradient(90deg,#4a2d26,#8a5540 45%,#3d2927);box-shadow:0 8px 12px rgba(22,21,20,.35)}
+.tree-crown{position:absolute;inset:0 0 20%;background:linear-gradient(150deg,transparent 5%,rgba(99,160,143,.55) 6% 13%,transparent 14% 20%,rgba(57,119,107,.75) 21% 32%,transparent 33% 39%,rgba(37,92,86,.88) 40% 54%,transparent 55% 61%,rgba(25,72,70,.94) 62% 80%,transparent 81%),linear-gradient(75deg,transparent 12%,#23635d 13% 22%,transparent 23% 34%,#2d7767 35% 45%,transparent 46% 58%,#1d5b55 59% 75%,transparent 76%);clip-path:polygon(50% 0,58% 17%,77% 28%,67% 31%,91% 48%,76% 51%,100% 72%,75% 73%,90% 92%,10% 92%,25% 73%,0 72%,24% 51%,9% 48%,33% 31%,23% 28%,42% 17%)}
+.tree-snow{position:absolute;inset:4% 2% 20%;background:radial-gradient(ellipse at 50% 9%,#f3fbfa 0 5%,transparent 6%),linear-gradient(155deg,transparent 10%,rgba(239,249,247,.88) 11% 15%,transparent 16% 28%,rgba(231,245,245,.9) 29% 35%,transparent 36% 48%,rgba(222,239,241,.92) 49% 55%,transparent 56% 68%,rgba(231,242,242,.85) 69% 78%,transparent 79%);clip-path:polygon(50% 0,62% 17%,77% 28%,67% 31%,91% 48%,76% 51%,100% 72%,75% 73%,90% 92%,10% 92%,25% 73%,0 72%,24% 51%,9% 48%,33% 31%,23% 28%,42% 17%);opacity:.8;mix-blend-mode:screen}
+.garland{position:absolute;top:8%;left:8%;right:8%;height:100px;border-top:2px solid rgba(67,58,43,.9);border-radius:50%;transform:rotate(-2deg);filter:drop-shadow(0 5px 5px rgba(8,24,29,.24))}
+.garland::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 0 22%,rgba(255,187,112,.24) 23% 24%,transparent 25% 47%,rgba(105,225,205,.18) 48% 49%,transparent 50% 72%,rgba(255,187,112,.25) 73% 74%,transparent 75%)}
+.bulb{position:absolute;top:-5px;width:13px;height:18px;border-radius:48% 48% 50% 50%;background:var(--bulb,#ffbb70);box-shadow:0 0 9px 3px color-mix(in srgb,var(--bulb,#ffbb70) 62%,transparent);animation:bulbPulse 3.8s ease-in-out infinite;animation-delay:var(--delay,0s)}
+.bulb::before{content:"";position:absolute;left:4px;top:-5px;width:5px;height:6px;border-radius:2px;background:#283d3e}
+.snow-shelf{position:absolute;left:24%;right:20%;bottom:7%;height:24px;border-radius:50% 48% 12% 12%;background:linear-gradient(180deg,#fff 0%,#d6e5e8 70%,#99b6c1 100%);box-shadow:0 9px 12px rgba(38,70,78,.2);opacity:.72}
+.snow-shelf::after{content:"";position:absolute;right:13%;top:12px;width:18%;height:18px;border-radius:0 0 55% 45%;background:#b4cbd3;filter:blur(1px)}
+.winter-meme{position:fixed;left:18px;bottom:18px;z-index:8;max-width:min(360px,calc(100vw - 36px));padding:10px 14px;border:1px solid rgba(126,207,191,.55);border-radius:12px;background:rgba(13,35,43,.93);color:#eaf8f5;box-shadow:0 12px 35px rgba(0,0,0,.2);font-size:13px;line-height:1.35;opacity:0;transform:translateY(8px);transition:opacity .22s ease,transform .22s ease}
+.winter-meme.show{opacity:1;transform:none}
+@keyframes bulbPulse{0%,100%{opacity:.58;filter:brightness(.85)}45%{opacity:1;filter:brightness(1.2)}62%{opacity:.72;filter:brightness(.95)}75%{opacity:.96;filter:brightness(1.08)}}
+@keyframes goodBlink{0%,100%{opacity:.58}50%{opacity:1}}@keyframes sparkBlink{0%,100%{opacity:.25}45%{opacity:1}55%{opacity:.4}}@keyframes cableJitter{to{transform:translateX(2px) rotate(1deg)}}
+@media(max-width:850px){.winter-scene{inset:54px 0 0;opacity:.45}.winter-rack{right:-70px;width:270px;top:18%;height:50%}.winter-tree{left:-105px;width:270px;height:49%}.winter-meme{left:10px;bottom:10px}.bar{position:sticky}}
+@media(prefers-reduced-motion:reduce){.bulb,.winter-scene.signal-good .rack-leds i,.winter-scene.signal-bad .rack-leds i,.winter-scene.signal-bad .rack-cable{animation:none}.winter-meme{transition:none}.winter-tree{transform:none}}

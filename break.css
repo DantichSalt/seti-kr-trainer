@@ -1,0 +1,38 @@
+#breakLaunch {
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  width:38px; height:36px; padding:0; border-radius:11px;
+  color:#ffc58d; background:#392e29; border:1px solid #826650;
+}
+#breakLaunch:hover {background:#624330;color:#fff4db}
+#breakLaunch svg {width:20px;height:20px}
+.break-gone {visibility:hidden!important}
+html.break-playing {overflow:hidden;scrollbar-gutter:stable}
+dialog.break-stage {
+  box-sizing:border-box; position:fixed; inset:0; width:100%;height:100%;
+  max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;
+  color:#f6faf8;border:0;border-radius:0;background:transparent;box-shadow:none;
+  touch-action:none;overscroll-behavior:contain;user-select:none;
+}
+.break-stage::backdrop {background:rgb(8 19 24 / 22%)}
+.break-stage canvas {display:block;width:100%;height:100%;cursor:crosshair}
+.break-stage .break-hud {
+  position:absolute;bottom:max(13px,env(safe-area-inset-bottom));left:50%;
+  transform:translateX(-50%);display:flex;align-items:center;gap:14px;
+  width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
+  padding:7px 8px 7px 15px;border:1px solid #6f8883;border-radius:16px;
+  box-shadow:0 4px 24px #02090bd9;background:#15282bf2;color:#edf8f7;
+  font:500 13px/1.35 system-ui,sans-serif;
+}
+.break-stage button {
+  min-height:38px; padding:7px 12px; color:#152723;background:#d3f5e6;
+  font:650 13px/1.2 system-ui,sans-serif;border:0;border-radius:10px;cursor:pointer;
+}
+.break-stage button:focus-visible {outline:3px solid #ffbd7d;outline-offset:1px}
+.break-stage .break-pad {position:absolute;display:none;pointer-events:none;bottom:calc(65px + env(safe-area-inset-bottom));left:12px;right:12px;gap:7px;}
+.break-pad button {pointer-events:auto;font-size:19px;width:47px;height:47px;padding:0;background:#112826e8;color:#bcf5dc;border:1px solid #778f82}
+.break-pad button:last-child {margin-left:auto}
+.break-pad button:active {background:#529077}
+@media (pointer:coarse),(max-width:700px) {
+  .break-stage .break-pad {display:flex}
+  .break-stage .break-hud {gap:8px;font-size:11px;padding-left:9px}
+}
