@@ -1,0 +1,102 @@
+// swift tests/Interface.swift --commands · приватная таблица подгружается только в памяти тестового профиля
+(()=>{
+const assert=(ok,label)=>{if(!ok)throw Error(label)};
+try{
+let fails=[],n=0,devices=0,empty=[],diagnostic=0;store.view='practice';
+function check(m,key){
+ for(const d of m.devices){
+  stage().device=d.name;devices++;
+  let cmds=solution(d).split(/\n|; /).map(x=>x.trim()).filter(Boolean);
+  for(const cmd of cmds){
+    n++; if(!cmdRun(d,cmd)){fails.push([key,d.name,cmd,devstate(d).log.at(-1)?.[1]?.slice(0,42)]);break}
+  }
+  for(const cmd of practiceDiagnostics(d)){
+    diagnostic++;
+    assert(cmdRun(d,cmd),key+' '+d.name+' '+cmd);
+  }
+  if(!savedAll(d,m))empty.push([key,d.name,annotations(d).filter(o=>!devstate(d).saved[o.key]).slice(0,2).map(o=>o.key)])
+ }
+}
+for(const id in titles){for(let i=0;i<scenarioChoices(id).length;i++){store.practice={...fresh(),sel:id,cases:{[id]:i}};check(moduleNow(),id+i)}}
+store.practiceMode='full';for(const ticket of [...Object.keys(VARIANTS),'all']){store.full={...fresh(),ticket};check(moduleNow(),'T'+ticket)}
+
+assert(!fails.length&&!empty.length,'Команды тренировки '+JSON.stringify([fails.slice(0,2),empty.slice(0,2)]));
+readSource(new TextDecoder().decode(Uint8Array.from(atob(window.testSource),c=>c.charCodeAt(0))));
+store.view='source';
+let commands=0;
+for(let seed=0;seed<=20;seed++){
+  store.krSeed=seed;sourceModel=null;
+  const m=moduleNow();
+  assert(krReport(m).every(r=>r[1]==='—'),'Пустая конфигурация');
+  for(const d of m.devices){
+    stage().device=d.name;
+    const plan=krCommands(m,d);
+    // В последнем наборе изменяем допустимые имена и номера, сохраняя зависимости.
+    const input=seed===20?plan.map(c=>c.replaceAll('LAN_POOL','LOCAL_CLIENTS').replaceAll('DHCP_SYNC','PARTNER').replaceAll('rule 10','rule 9').replaceAll('decrement 100','decrement 75')):plan;
+    for(const cmd of input){
+      assert(cmdRun(d,cmd.trim()),d.name+' · '+cmd);commands++;
+    }
+  }
+  for(const d of m.devices){
+    stage().device=d.name;
+    for(const cmd of krDiagnostics(d)){
+      diagnostic++;assert(cmdRun(d,cmd),d.name+' · '+cmd);
+    }
+  }
+  const k=krState(m),r=m.source.rows;
+  const failures=krReport(m).filter(r=>r[1]!=='✓');
+  assert(!failures.length,'КР '+seed+' '+JSON.stringify(failures));
+  const ping=(name,ip)=>packetWalk(m,m.devices.find(d=>d.name===name),ip);
+  for(const [name,ip] of [['R1',r[3][5]],['R3',r[4][5]],['R1',r[2][3]],['PC1',r[0][3]],['R2',m.source.dns],['PC1',m.source.dns]]){
+    assert(ping(name,ip),name+' → '+ip+' '+packetTrace.reason);
+  }
+  function breakLine(name,key,ok){
+    const s=k.st(name).running;
+    assert(s[key],key);delete s[key];
+    assert(ok(krState(m)),'Пропущена ошибка '+key);s[key]=true;
+  }
+  breakLine('R2','port ge2|service-instance ge2/e2|encapsulation untagged',x=>!x.internet&&!ping('R2',m.source.dns));
+  breakLine('R3','ip dhcp-server failover|enable',x=>!x.dhcp);
+  breakLine('R2','ip route 0.0.0.0/0 '+r[8][3],x=>!x.internet&&!ping('R2',m.source.dns));
+  breakLine('R1','interface gigabitethernet 1/0/1|vrrp 3|enable',x=>!x.vrrp&&x.master==='R3');
+  breakLine('R1','nat source|ruleset OUT|rule '+(seed===20?9:10)+'|enable',x=>!x.nat&&!ping('PC1',m.source.dns));
+  breakLine('R1','security zone-pair LAN self|rule 50|enable',x=>!ping('PC1',r[0][3]));
+  breakLine('R2','interface loopback.1|ip address '+r[6][1],x=>!freeAddresses(m.devices.find(d=>d.name==='R2')).some(a=>a.ip===r[6][1]));
+  breakLine('R1','ip firewall failover|enable',x=>!x.sync);
+  breakLine('R1','track 1|enable',x=>krState(m,true).master==='R1');
+  breakLine('R1','security zone-pair LAN WAN|rule '+(seed===20?9:10)+'|enable',x=>!x.policy&&!ping('PC1',m.source.dns));
+  breakLine('R2','ip route '+m.source.patDraft+' '+r[3][3],x=>!x.returnPath&&!ping('PC1',m.source.dns));
+}
+// Проверяем именно элементы стенда и события терминала.
+const click=label=>{
+  const btn=[...document.querySelectorAll('button')].find(v=>v.getClientRects().length&&v.textContent.trim()===label);
+  assert(btn,'Нет кнопки '+label);btn.click();
+};
+navigate('practice');click('Подготовка к контрольной работе №1');click('8. Полная тренировка');
+pickDevice('PC1');click('Подсказки');
+for(let i=0;i<4;i++)document.querySelector('.taskColumn .hintbox button:last-of-type').click();
+assert(document.querySelector('.taskColumn .hintText').innerText.includes('hostnamectl'),'Полный разбор ПК');
+pickDevice('R1');assert(document.querySelector('.taskColumn .hintbox').hidden,'Смена устройства');
+click('Адресный план');
+const field=document.querySelector('[data-kr-answer]');
+field.value='черновик';field.dispatchEvent(new Event('input'));
+$('dialog').close();
+const cells=document.querySelector('#workspaceAddresses tbody tr').cells;
+assert(cells[3].textContent==='черновик'&&cells[4].textContent!=='черновик','Разделение расчётов и конфигурации');
+krPrep();click('9. Экзамен');
+assert(krTimed()&&!document.querySelector('.hintLauncher')&&!$('resetFree')&&!slot().calculations,'Экзамен без подсказок');
+assert(krReport(moduleNow()).every(row=>row[1]==='—'),'Изоляция экзамена');
+const exam=moduleNow();
+for(const d of exam.devices){
+  pickDevice(d.name);
+  $('commandLine').value=krCommands(exam,d).join('\n');
+  $('sendCmd').click();
+  assert(!$('commandLine').value,'Ошибка ввода блока '+d.name);
+}
+assert(krReport(exam).every(row=>row[1]==='✓'),'Выполнение через терминалы');
+click('Сдать КР');click('Сдать');assert(store.krExam.finished&&$('main').innerText.includes('Работа сдана'),'Сдача');
+click('Новая попытка');click('9. Экзамен');slot().end=Date.now()-1;tick();
+assert(store.krExam.finished&&$('main').innerText.includes('Время истекло'),'Таймер');
+return 'OK · '+n+' строк / '+devices+' устройств тренировки, '+commands+' команд КР · 21 набор, диагностика '+diagnostic;
+}catch(e){return String(e)+' '+e.stack}
+})()
