@@ -21,6 +21,24 @@
   try{
     assert(all('#nav button').map(b=>b.textContent).join('|')==='Главная|Лабораторные|Контрольные|По темам|Полная тренировка|По реальной КР|Свободный стенд|Справочник|Личное дело','Разделы');
     if(!mobile)assert(new Set(all('#nav button').map(b=>b.offsetTop)).size===1,'Перенос');
+    const cover=()=>['site-title','site-subtitle','greeting','bulletin','nodeTop','banner1','banner2'].map(id=>$(id).textContent);
+    const changed=old=>cover().every((text,i)=>text&&text!==old[i])&&$('nodeTop').textContent===$('nodeBottom').textContent;
+    const initial=cover();
+    assert(!$('reroll')&&humor.names.includes(initial[0])&&(innerWidth!==1440||initial[0]===humor.names[0]),'Старт V5 без ручной смены');
+    $('auquery').value='проверка';
+    q('#home [data-reply]').click();
+    assert(cover().join()===initial.join(),'Ответ не меняет оформление');
+    q('#home a[href="#labs"]').click();
+    assert(changed(initial),'Ссылка с главной');
+    const labs=cover();
+    render();
+    assert(cover().join()===labs.join(),'Повторная отрисовка');
+    $('homeNav').click();
+    assert(changed(labs)&&changed(initial)&&$('auquery').value==='проверка','Возврат на главную');
+    const beforeTab=cover();
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(!document.hidden)assert(changed(beforeTab),'Возврат во вкладку');
+    $('auquery').value='';
     for(const id of ['practiceNav','fullNav','freeNav']){
       $(id).click();layout();
       assert(!q('.practiceModes')&&$(id).getAttribute('aria-current')==='page','Режим '+id);

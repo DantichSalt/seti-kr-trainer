@@ -5,14 +5,52 @@ const humor = window.SETI_HUMOR_BANK_V5;
 function setupPortal() {
   const bank = humor;
   const put = (id, value) => $(id).textContent = value;
-function pick(arr,key){let history=[];try{history=JSON.parse(sessionStorage.getItem('seti-v5-'+key)||'[]')}catch(e){} let choices=arr.map((v,i)=>i).filter(i=>!history.includes(i)); if(!choices.length){history=[];choices=arr.map((v,i)=>i)} const i=choices[Math.floor(Math.random()*choices.length)];history.push(i);try{sessionStorage.setItem('seti-v5-'+key,JSON.stringify(history.slice(-Math.min(8,Math.max(1,arr.length-1)))))}catch(e){}return arr[i]}
-function roll(first=false){put('site-title',first?bank.names[0]:pick(bank.names,'name'));put('site-subtitle',first?bank.subtitles[0]:pick(bank.subtitles,'subtitle'));put('greeting',pick(bank.greetings,'greeting'));put('bulletin',pick(bank.announcements,'notice'));const n=pick(bank.nodeNames,'node');put('nodeTop',n);put('nodeBottom',n);for(const id of ['banner1','banner2']){const a=pick(bank.banners,'banner');$(id).replaceChildren(document.createTextNode(a[0]),document.createElement('br'),document.createTextNode(a[1]))}put('eggtext','')}
-roll(true);
-$('reroll').onclick=()=>roll();$('egg').onclick=e=>{e.preventDefault();put('eggtext',pick(bank.easterEggs,'egg'))};
+  // История на время вкладки. Если хранилище закрыто, используем память страницы.
+  const history=new Map();
+  function pick(items,key,initial=false){
+    const storageKey='seti-v5-'+key;
+    let recent=history.get(key);
+    if(!recent){
+      try{recent=JSON.parse(sessionStorage.getItem(storageKey))}catch{}
+      if(!Array.isArray(recent))recent=[];
+      recent=recent.slice(-Math.max(1,Math.min(8,items.length-1)));
+    }
+    const available=items.map((_,i)=>i).filter(i=>!recent.includes(i));
+    const i=initial?0:randomFrom(available,0);
+    const next=[...recent,i].slice(-Math.max(1,Math.min(8,items.length-1)));
+    history.set(key,next);
+    try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{}
+    return items[i];
+  }
+  let section;
+  function refreshPortal(view,returning=false){
+    if(!returning&&section===view)return;
+    const first=!section;
+    section=view;
+    put('site-title',pick(bank.names,'name',first));
+    put('site-subtitle',pick(bank.subtitles,'subtitle',first));
+    put('greeting',pick(bank.greetings,'greeting'));
+    put('bulletin',pick(bank.announcements,'notice'));
+    const node=pick(bank.nodeNames,'node');
+    put('nodeTop',node);
+    put('nodeBottom',node);
+    for(const id of ['banner1','banner2']){
+      const [top,bottom]=pick(bank.banners,'banner');
+      $(id).replaceChildren(document.createTextNode(top),document.createElement('br'),document.createTextNode(bottom));
+    }
+    if(view==='record')put('recordnote',pick(bank.recordNotes,'record'));
+    if(view==='labs')$('labnote').dataset.lab='';
+    if(view==='exam'||view==='real')examNote=pick(bank.examNotes,'exam');
+  }
+  // Меняем только декор. Терминал, черновик, ответы и таймер не перерисовываем.
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&section==='home')refreshPortal(section,true);
+  });
+  $('egg').onclick=e=>{e.preventDefault();put('eggtext',pick(bank.easterEggs,'egg'))};
 document.querySelectorAll('[data-reply]').forEach((b,i)=>b.onclick=()=>put('reply',pick(bank.entryReplies[['voluntary','forced','asm','look'][i]],'entry'+i)));
 const oldAu=$('auform'), newAu=oldAu.cloneNode(true);oldAu.replaceWith(newAu);newAu.onsubmit=e=>{e.preventDefault();const q=$('auquery').value.trim().toLowerCase(),r=$('auresult');r.replaceChildren();if(['аутим','au_team','#au_team','ау тим','ауteam','ау'].includes(q)){const p=document.createElement('p');p.textContent=pick(bank.auSearch,'au');const a=document.createElement('a');a.href='https://t.me/au_team_news';a.target='_blank';a.rel='noopener noreferrer';a.textContent='#au_team — внешний Telegram-канал';r.append(p,a)}else{r.textContent='Ошибка 404: маршрут до результатов поиска не найден.'}};
 let cn;try{cn=localStorage.getItem('seti-v5-case');if(!bank.caseNumbers.includes(cn)){cn=pick(bank.caseNumbers,'case');localStorage.setItem('seti-v5-case',cn)}}catch(e){cn=pick(bank.caseNumbers,'case')}put('caseNum',cn);
-  put('recordnote', pick(bank.recordNotes, 'record'));
+  return {refreshPortal,pick};
 }
   function randomFrom(values, fallback) {
     const list = Array.isArray(values) ? values : [];
@@ -25,7 +63,8 @@ let cn;try{cn=localStorage.getItem('seti-v5-case');if(!bank.caseNumbers.includes
 
   function chooseHumor(kind,key) {
     const messages=humor[kind]?.[key]||humor.announcements;
-    const recent = recentHumor();
+    const previous = recentHumor();
+    const recent = Array.isArray(previous)?previous:[];
     const available = messages.filter(message => !recent.includes(message));
     const text = randomFrom(available.length ? available : messages, 'Пакет ждёт следующую проверку.');
     const next = [...recent.filter(message => message !== text), text].slice(-12);
@@ -48,7 +87,7 @@ function networkNote(event,label='',key='syntax'){
     repaired:'Исправлено',restored:'Связность восстановлена',zone:'Зона создана',failed:'Проверка не пройдена',check:'Проверка',finished:'Задание выполнено'};
   Object.assign(strip.dataset,{event,label,key});
   const text=strip.querySelector('span');
-  const message=event==='device'?chooseHumor('announcements'):
+  const message=krTimed()?portal.pick(humor.examNotes,'exam'):event==='device'?chooseHumor('announcements'):
     event==='zone'?randomFrom(['Теперь бы ещё кого-нибудь туда поселить.','Без интерфейса это пока табличка на двери.','Осталось выдать пропуска пакетам.']):
     chooseHumor(['bad','failed'].includes(event)?'errors':'success',key);
   text.textContent=(titles[event]||'Сеть')+' · '+label+' — '+message;
@@ -64,7 +103,9 @@ function commandNote(d,raw,ok,repair,previous){
     if(apply||s.mode==='cfg'&&d.os==='EcoRouter')s.seen={};
   }
   if(!$('networkStatus'))return;
-  const key=saved||apply?'commit':check?'check':raw.match(/interface|ospf|bgp|nat|vrrp|dhcp|bfd|qos|firewall|route|\bip\b/)?.[0]||'syntax';
+  const topic=raw.toLowerCase().match(/\b(ospf|bgp|nat|vrrp|dhcp|bfd|qos|firewall|route|vlan|arp|vpn|vrf|interface|mask)\b/)?.[0];
+  const key=saved||apply?'commit':check?'check':/\b(gw4|default-router)\b/.test(raw)?'gateway':
+    /^security (zone|zone-pair) /.test(raw)?'firewall':topic||(/^ip /.test(raw)?'ip':'syntax');
   const failed=ping&&!ping.ok||check&&!m.free&&d.checks.some(c=>c.cmd===raw&&!s.seen[c.cmd]);
   const event=!ok?'bad':failed?'failed':ping?.kind==='repair'?'restored':saved?'saved':apply?'applied':
     check?'check':repair?'repaired':raw.startsWith('security zone ')?'zone':'accepted';
@@ -96,8 +137,10 @@ function showSection(view) {
   document.querySelector('.layout>aside .coachCmd')?.remove();
   const page = ['exam','free','source','practice','real'].includes(view) ? 'workspace' : view;
   document.querySelectorAll('body > .page').forEach(el => el.hidden = el.id !== page);
+  const section=krTimed()?'exam':view==='source'?'real':view==='practice'&&unifiedMode()?'full':view;
+  portal.refreshPortal(section);
   document.querySelectorAll('#nav button').forEach(btn => {
-    const active = btn.dataset.view === (krTimed()?'exam':view==='source'?'real':view==='practice'&&unifiedMode()?'full':view);
+    const active = btn.dataset.view === section;
     btn.classList.toggle('on',active);
     if(active) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
@@ -128,7 +171,11 @@ function prepareLab(no) {
     row.classList.toggle('currentRow',no===n);
     labProgress(n);
   });
-  $('labnote').textContent=humor.labNotes[(no-1)%humor.labNotes.length];
+  const note=$('labnote');
+  if(note.dataset.lab!==String(no)){
+    note.dataset.lab=String(no);
+    note.textContent=portal.pick(humor.labNotes,'lab');
+  }
   $('labcrumb').textContent='ЛР'+no;
   $('labtitle').textContent='ЛР'+no+'. '+list.rows[no-1].querySelector('a').textContent+' ';
   const inputs=[...document.querySelectorAll('[name=labmode]')];
@@ -362,7 +409,8 @@ for(const [id,title] of Object.entries(titles)){
   link.onclick=()=>{$('topicText').innerHTML='<h2>'+esc(title)+'</h2><p>'+esc(whyTopic[id]||makeBank(0)[id]?.desc||'')+'</p>'};
   $('topicIndex').append(link,' · ');
 }
-setupPortal();
+let examNote='';
+const portal=setupPortal();
 store.view='home';
 timedOut();
 render();
