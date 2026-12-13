@@ -57,6 +57,9 @@ function photoModule(){
   for(const d of devices){
     (sourceModel.grammar[d.os]||=[]).push(...parseTree(krPlan(sourceModel,d)));
   }
+  // В числовом фильтре Eltex использует отдельное ключевое слово.
+  const esr=sourceModel.grammar['Eltex vESR'];
+  esr.push(...esr.filter(o=>o.name.startsWith('match protocol ')).map(o=>({...o,name:'match protocol-id 89'})));
   return sourceModel;
 }
 function sourceAddress(name,port){
@@ -209,7 +212,7 @@ function validateKr(d){
 function krVrrp(m,main){
   const r=m.source.rows;
   return b('vrrp 3','ip address '+r[0][3]+'/'+r[0][1].split('/')[1],'group 3','priority '+(main?150:100),
-    ...(main&&m.features.track?['priority track 1 decrement 100']:[]),'enable');
+    'enable');
 }
 function krPlan(m,d){
   const f=m.features;
@@ -234,19 +237,20 @@ function krPlan(m,d){
     'ip route 0.0.0.0/0 '+r[main?3:4][5]+(main&&f.bfdS?' bfd':''),
     ...(main&&f.track?[b('track 1','track interface gigabitethernet 1/0/2 state down','enable')]:[]),
     gi('1/0/1','ip address '+krIP(m,i),'security-zone LAN','no ip firewall disable',
-      ...(f.vrrp?[krVrrp(m,main)]:[])),
+      ...(f.vrrp?[krVrrp(m,main)]:[]),
+      ...(main&&f.track?['vrrp priority track 1 decrement 100']:[])),
     ...(f.ha?[og('DHCP_SYNC',873),og('FW_SYNC',3333),og('DHCP_PORT',67)]:[]),
     zp('LAN','self',...(f.vrrp||f.ha?[permit(10,'vrrp')]:[]),
       ...(f.ha?[permit(20,'tcp','match destination-port object-group DHCP_SYNC'),
         permit(30,'udp','match destination-port object-group FW_SYNC'),permit(40,'udp','match destination-port object-group DHCP_PORT')]:[]),permit(50,'icmp')),
-    zp('WAN','self',permit(10,'icmp'),...(f.ospf?[permit(20,'89')]:[]),
+    zp('WAN','self',permit(10,'icmp'),...(f.ospf?[permit(20,'ospf')]:[]),
       ...(f.bfdO||main&&f.bfdS?[permit(30,'udp','match destination-port object-group BFD')]:[]))];
   if(f.bfdO||main&&f.bfdS)start.splice(3,0,og('BFD',3784));
   if(!f.fw&&!f.dpi&&main)start.push(zp('LAN','WAN',permit(10,'icmp')));
   if(main&&f.fw){
     const from='match source-address object-group network LAN_NET';
     start.push(b('object-group network LAN_NET','ip prefix '+lan),b('object-group network SERVER','ip prefix '+r[2][3]+'/32'),
-      zp('LAN','WAN',permit(10,'icmp',from),permit(20,'89',from)),zp('WAN','LAN',permit(10,'icmp')));
+      zp('LAN','WAN',permit(10,'icmp',from),permit(20,'ospf',from)),zp('WAN','LAN',permit(10,'icmp')));
     if(patDraft){
       const net=patDraft.split('/')[0].split('.').slice(0,3).join('.');
       start.push(b('nat source',b('pool PAT','ip address-range '+net+'.1-'+net+'.2'),
@@ -274,16 +278,31 @@ function krDiagnostics(d){
     ...(f.bfdO||f.bfdS&&d.name!=='R3'?[eco?'show bfd session detail':'show bfd neighbors']:[]),
     ...(!eco&&(f.vrrp||f.ha)?['show vrrp']:[]),...(f.track&&d.name==='R1'?['show tracks']:[]),
     ...(!eco&&f.ha?['show ip dhcp server failover','show ip firewall failover']:[]),
-    ...(f.classes&&d.name==='R1'?['show qos policy binding']:[])];
+    ...(f.classes&&d.name==='R1'?['show qos policy binding gi1/0/1','show qos policy binding gi1/0/2']:[])];
 }
 function krCommands(m,d){
   return solution(d,teachingTree(m,d)).split('\n');
 }
 
 // Проверяем применённую конфигурацию. Имена профилей, номера правил и имена пулов произвольны.
+// Сравниваем эквивалентные формы, не переписывая running и старые сохранения.
+function krComparable(cfg){
+  const out={};
+  for(let [key,on] of Object.entries(cfg)){
+    if(!on)continue;
+    key=key.replace(/\|match protocol(?:-id)? (0x[\da-f]+|\d+)$/i,(_,id)=>
+      '|match protocol '+({1:'icmp',6:'tcp',17:'udp',47:'gre',89:'ospf',112:'vrrp'}[Number(id)]||id))
+      .replace('|vrrp 3|priority track ','|vrrp priority track ')
+      .replace(/(\|network [\d.]+) 0\.0\.0\.3 area /,'$1/30 area ')
+      .replace(/(\|network \S+ area |\|area )([01])(?= virtual-link |$)/,'$10.0.0.$2');
+    out[key]=on;
+  }
+  return out;
+}
 function krState(m,loss=false){
   const r=m.source.rows,dev=Object.fromEntries(m.devices.map(d=>[d.name,d]));
-  const st=n=>devstate(dev[n],m),cfg=n=>st(n).running;
+  const st=n=>devstate(dev[n],m),compared={};
+  const cfg=n=>compared[n]??=krComparable(st(n).running);
   const keys=(n,prefix)=>Object.keys(cfg(n)).filter(k=>k.startsWith(prefix));
   const has=(n,k)=>!!cfg(n)[k];
   const addr=m.rows.slice(0,9).map(([name,port],i)=>{
@@ -303,7 +322,7 @@ function krState(m,loss=false){
     const rule=rules(n,'security zone-pair '+pair).find(k=>{
       const protocol=keys(n,k+'|match protocol ')[0]?.split(' ').at(-1);
       const group=keys(n,k+'|match destination-port object-group ')[0]?.split(' ').at(-1);
-      return (!protocol||protocol===proto||({ospf:'89','112':'vrrp'})[protocol]===proto)&&
+      return (!protocol||protocol==='any'||protocol===proto)&&
         (!group||port&&has(n,'object-group service '+group+'|port-range '+port));
     });
     if(!rule||!has(n,rule+'|action permit'))return false;
@@ -317,7 +336,7 @@ function krState(m,loss=false){
   const priority=n=>Number(keys(n,v+'priority ').find(k=>/priority \d+$/.test(k))?.split(' ').at(-1)||100);
   const ready=n=>addr[n==='R1'?2:4]&&has(n,v+'enable')&&has(n,v+'group 3')&&
     has(n,v+'ip address '+r[0][3]+'/'+r[0][1].split('/')[1])&&local(n,'vrrp');
-  const track=keys('R1',v+'priority track ').map(k=>k.match(/track (\d+) decrement (\d+)$/)).find(a=>a&&
+  const track=keys('R1',lan+'vrrp priority track ').map(k=>k.match(/track (\d+) decrement (\d+)$/)).find(a=>a&&
     has('R1','track '+a[1]+'|track interface gigabitethernet 1/0/2 state down')&&has('R1','track '+a[1]+'|enable'));
   const down=loss||has('R1',wan+'shutdown');
   const prio=priority('R1')-(down&&track?Number(track[2]):0);
@@ -331,8 +350,8 @@ function krState(m,loss=false){
   const sync=ha&&both(n=>local(n,'udp',3333)&&['sync-type unicast','port 3333','enable'].every(x=>has(n,'ip firewall failover|'+x)));
   const policy=zones('R1')&&keys('R1','object-group network ').some(k=>k.endsWith('|ip prefix '+r[0][1]))&&
     keys('R1','object-group network ').some(k=>k.endsWith('|ip prefix '+r[2][3]+'/32'))&&
-    permit('R1','LAN WAN','icmp',null,true)&&permit('R1','LAN WAN','89',null,true)&&permit('R1','WAN LAN','icmp')&&
-    !['LAN WAN','WAN LAN'].some(pair=>['tcp','udp','gre',...(pair==='WAN LAN'?['89']:[])].some(p=>permit('R1',pair,p)));
+    permit('R1','LAN WAN','icmp',null,true)&&permit('R1','LAN WAN','ospf',null,true)&&permit('R1','WAN LAN','icmp')&&
+    !['LAN WAN','WAN LAN'].some(pair=>['tcp','udp','gre',...(pair==='WAN LAN'?['ospf']:[])].some(p=>permit('R1',pair,p)));
   const ranges=[];
   for(const set of keys('R1','nat source|ruleset ').filter(k=>has('R1',k+'|to zone WAN'))){
     for(const rule of rules('R1',set)){

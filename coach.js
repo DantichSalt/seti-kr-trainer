@@ -34,7 +34,7 @@ function commandPlan(m,d){
 function pendingCommand(plan){
   const {m,d,entries,lines,checks}=plan,s=devstate(d);
   const pc=d.os==='ALT Linux',eco=d.os==='EcoRouter';
-  const cfg=s.candidate;
+  const cfg=m.source?krComparable(s.candidate):s.candidate;
   const diag=()=>m.source?checks.find(c=>!s.seen[c]):d.checks.find(c=>!s.seen[c.cmd])?.cmd;
   if(pc){
     if(!s.hostName||m.source&&s.hostName!==d.name)return lines[0];
@@ -79,7 +79,7 @@ function pendingCommand(plan){
     }
     unmet.push({...entry,name,ctx,key});
   }
-  const dirty=!krSameConfig(cfg,s.running);
+  const dirty=!krSameConfig(s.candidate,s.running);
   // Имена и номера могут отличаться. После применения ориентируемся на оценку модели.
   const whole=m.source&&!dirty&&deviceSteps(m,d).filter(a=>!a.name.startsWith('Сохранить')).every(a=>a.ok);
   const missing=!whole&&(unmet.find(a=>s.stack.length&&a.key.startsWith(s.stack.join('|')+'|'))||unmet[0]);

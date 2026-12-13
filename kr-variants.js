@@ -46,8 +46,8 @@ function krExtraPlan(m,d){
   const id=r[main?5:eco?6:7][3],area=f.nssa&&main?1:0;
   if(f.ospf){
     if(eco)out.push(b('router ospf 1','ospf router-id '+id,
-      ...[3,4].map(j=>'network '+r[j][1].split('/')[0]+' 0.0.0.3 area '+(j===3&&f.nssa?1:0)),
-      ...(f.nssa?['area 1 virtual-link '+r[5][3]]:[]),...(f.bfdO?['bfd all-interfaces']:[])));
+      ...[3,4].map(j=>'network '+r[j][1]+' area 0.0.0.'+(j===3&&f.nssa?1:0)),
+      ...(f.nssa?['area 0.0.0.1 virtual-link '+r[5][3]]:[]),...(f.bfdO?['bfd all-interfaces']:[])));
     else{
       out.push(b('router ospf 1','router-id '+id,
         b('area 0.0.0.'+area,...(area?[b('virtual-link '+r[6][3],'enable')]:[]),'enable'),
@@ -83,12 +83,12 @@ function krServices(m,{has,keys,addr,wan,lan,permit,rules,down,zones}){
   function neighbor(n,i,j,area){
     const row=r[i];
     return !(down&&n==='R1')&&addr[j]&&addr[i+3]&&
-      eco('ospf router-id '+r[6][3])&&eco('network '+row[1].split('/')[0]+' 0.0.0.3 area '+area)&&
+      eco('ospf router-id '+r[6][3])&&eco('network '+row[1]+' area 0.0.0.'+area)&&
       on(n,'router-id '+r[n==='R1'?5:7][3])&&on(n,'enable')&&on(n,'area 0.0.0.'+area+'|enable')&&
-      ['ip ospf instance 1','ip ospf area 0.0.0.'+area,'ip ospf'].every(cmd=>has(n,wan+cmd))&&permit(n,'WAN self','89');
+      ['ip ospf instance 1','ip ospf area 0.0.0.'+area,'ip ospf'].every(cmd=>has(n,wan+cmd))&&permit(n,'WAN self','ospf');
   }
   const peers=[neighbor('R1',3,3,f.nssa?1:0),neighbor('R3',4,5,0)];
-  const virtual=peers[0]&&peers[1]&&eco('area 1 virtual-link '+r[5][3])&&on('R1','area 0.0.0.1|virtual-link '+r[6][3]+'|enable');
+  const virtual=peers[0]&&peers[1]&&eco('area 0.0.0.1 virtual-link '+r[5][3])&&on('R1','area 0.0.0.1|virtual-link '+r[6][3]+'|enable');
   const area='0.0.0.'+(f.nssa?2:0);
   const advertised=addr[2]&&on('R1','area '+area+'|enable')&&
     ['ip ospf instance 1','ip ospf area '+area,'ip ospf'].every(cmd=>has('R1',lan+cmd));
@@ -163,7 +163,15 @@ function krServiceOutput(m,d,x,msg){
     lines.push(...freeAddresses(d).map(a=>'C  '+networkOf(a.ip)+' '+a.port));
     for(const key of Object.keys(k.st(n).running))if(key.startsWith('ip route ')&&(!key.endsWith(' bfd')||k.staticBfd))lines.push('S  '+key.slice(9));
     if(eco&&k.learned)lines.push('O  '+r[0][1]+' via '+r[3][3]);
-  }else if(!eco&&n==='R1'&&x==='show qos policy binding')lines.push(k.classes?'LAN input / WAN output · OK':'Привязки или классы не готовы');
+  }else if(!eco&&n==='R1'&&/^show qos policy binding(?: gigabitethernet 1\/0\/[12])?$/.test(x)){
+    const iface=x.split(' ')[5];
+    for(const [port,dir] of [['1','input'],['2','output']]){
+      if(iface&&iface!=='1/0/'+port)continue;
+      const prefix='interface gigabitethernet 1/0/'+port+'|service-policy '+dir+' ';
+      const binding=Object.keys(k.st(n).running).find(key=>key.startsWith(prefix));
+      lines.push('gi1/0/'+port+' '+dir+' '+(binding?binding.slice(prefix.length):'нет привязки'));
+    }
+  }
   else return false;
   return msg('Модель\n'+(lines.join('\n')||'Нет записей'));
 }

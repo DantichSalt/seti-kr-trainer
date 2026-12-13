@@ -185,14 +185,17 @@ function commandLesson(m,d,cmd,context=[]){
     else if(ip==='0.0.0.0'&&cmd.includes('/0'))info.push('0.0.0.0/0 охватывает все адреса и применяется при отсутствии более точного маршрута.');
   }
   if(/^nmcli con add/.test(cmd))info.push('con-name — имя создаваемого профиля, ifname — порт ens19. '+(cmd.includes('method auto')?'auto запрашивает параметры у DHCP.':'ip4 — адрес с префиксом, gw4 — сосед в LAN, ipv4.dns — удалённый DNS.'));
+  if(cmd==='match protocol ospf')info.push('OSPF — IP-протокол 89. Для числовой записи используй match protocol-id 89. Это не номер порта TCP или UDP.');
+  if(cmd.startsWith('vrrp priority track '))info.push('На LAN-интерфейсе R1 привяжи Track 1 к VRRP. При отключении порта к R2 приоритет станет 150 − 100 = 50, ниже 100 у R3.');
+  if(eco&&cmd.startsWith('network '))info.push('В процессе OSPF укажи префикс транзитной линии. После area идёт идентификатор области, он должен совпадать у соседей.');
   if(/ip route /.test(cmd)){test='show ip route';issue='Не подставляй свой адрес вместо адреса соседа. Проверь доступность next-hop.'}
   else if(/bfd/i.test(path)){test=eco?'show bfd session detail':'show bfd neighbors';issue='Сверь локальный и удалённый адреса, интервалы и множитель на обоих концах.'}
-  else if(/ospf|virtual-link/.test(path)){test=eco?'show ip ospf neighbor':'show ip ospf neighbors';issue='Сверь номера областей на линии и уникальность Router ID.'}
+  else if(/ospf|virtual-link/.test(path)&&!path.includes('security zone-pair')){test=eco?'show ip ospf neighbor':'show ip ospf neighbors';issue='Сверь номера областей на линии и уникальность Router ID.'}
   else if(/track/.test(path)){test='show tracks';issue='Проверь, что отслеживается транзит к R2, а не LAN.'}
   else if(/vrrp/.test(path)){test='show vrrp';issue='Сверь группу и VIP на двух узлах. Их физические адреса должны различаться.'}
   else if(/dhcp/.test(path)&&!pc){test='show ip dhcp server failover';issue='Сверь границы пула и шлюз с данными LAN.'}
   else if(/ip firewall failover/.test(path)){test='show ip firewall failover';issue='Сверь параметры партнёров и направление обмена.'}
-  else if(/policy-map|class-map|service-policy/.test(path)){test='show qos policy binding';issue='Проверь источник ACL и направление привязки политики.'}
+  else if(/policy-map|class-map|service-policy/.test(path)){test='show qos policy binding gi1/0/'+(path.includes('1/0/1')?'1':'2');issue='Проверь источник ACL и направление привязки политики.'}
   else if(/security zone-pair|nat source/.test(path))issue='Сверь порядок правил, направление и включение правила.';
   else if(/ip address|interface |service-instance|port ge/.test(path)){test='show ip route';issue='Сверь порт и префикс. У R2 проверь привязку логического интерфейса к порту.'}
   if(!/^(show|ping|nmcli device)/.test(cmd))info.push('Проверка после применения — '+test+'. '+issue);

@@ -2227,7 +2227,10 @@ function executeFree(d,x,msg,err){
  const standard=ifaceMode&&(/^ip address \S+$/.test(x)&&cidrOK(x.split(' ').at(-1))||/^(no shutdown|shutdown|ip firewall disable|no ip firewall disable)$/.test(x));
  const route=x.match(/^ip route (\S+) (\S+)$/);
  const staticRoute=global&&route&&cidrOK(route[1])&&ipOK(route[2]);
- const template=freeSchema(st,d.os).find(o=>shapeMatches(o.name,x));
+ const numeric=store.view==='source'&&esr&&st.stack[0]?.startsWith('security zone-pair ')&&st.stack[1]?.startsWith('rule ')&&st.stack.length===2;
+ if(numeric&&/^match protocol \d+$/.test(x))return err('После match protocol укажи имя, для номера используй match protocol-id.');
+ if(numeric&&x.startsWith('match protocol-id ')&&(!/^match protocol-id (?:\d{1,3}|0x[\da-f]{1,2})$/i.test(x)||Number(x.split(' ').at(-1))>255))return err('Номер IP-протокола должен быть от 0 до 255.');
+ const template=freeSchema(st,d.os).find(o=>shapeMatches(o.name,x)||numeric&&o.name==='match protocol-id 89'&&x.startsWith('match protocol-id '));
  if(!validInterface&&!standard&&!staticRoute&&!template&&!(ifaceMode&&/^description [^|]+$/.test(x)))return err('Команда не входит в набор поддерживаемых в этом режиме. Нажми Tab после знакомых ключевых слов.');
  const key=path(st.stack,x);
  const expected=annotations(d).filter(o=>o.ctx.join('|')===st.stack.join('|'));
@@ -2667,7 +2670,10 @@ function configConflicts(d){
 }
 
 function replaceSetting(st,x){
- const prefix=[...(store.view==='source'?['hostname ','local-address ','remote-address ','vrrp-group ','default-router ',...(st.stack[0]?.startsWith('ip dhcp-server pool ')?['network ']:[]),'address-range ','dns-server ','group ','connect ip interface ','match protocol ',...(st.stack.length?['port ']:[]),'mode ','sync-type ','track interface ']:[]),'security-zone ','description ','ip ospf area ','priority ','traffic-shape ','rate-limit ','ip ospf instance ','router-id ','action ','service-policy input ','service-policy output '].find(k=>x.startsWith(k));
+ if(store.view==='source'&&/^match protocol(?:-id)? /.test(x)){
+  for(const key of Object.keys(st.candidate))if(key.startsWith(path(st.stack,'match protocol '))||key.startsWith(path(st.stack,'match protocol-id ')))delete st.candidate[key];
+ }
+ const prefix=[...(store.view==='source'?['hostname ','local-address ','remote-address ','vrrp-group ','default-router ',...(st.stack[0]?.startsWith('ip dhcp-server pool ')?['network ']:[]),'address-range ','dns-server ','group ','connect ip interface ','vrrp priority track ',...(st.stack.length?['port ']:[]),'mode ','sync-type ','track interface ']:[]),'security-zone ','description ','ip ospf area ','priority ','traffic-shape ','rate-limit ','ip ospf instance ','router-id ','action ','service-policy input ','service-policy output '].find(k=>x.startsWith(k));
  if(prefix)for(const k of Object.keys(st.candidate))if(k.startsWith(path(st.stack,prefix))&&k.split('|').length===st.stack.length+1&&!(prefix==='priority '&&k.includes('priority track ')!==x.startsWith('priority track ')))delete st.candidate[k];
  for(const pair of [['shutdown','no shutdown'],['ip firewall disable','no ip firewall disable']])if(pair.includes(x))delete st.candidate[path(st.stack,pair.find(y=>y!==x))];
 }
@@ -2858,7 +2864,7 @@ Object.assign(quips,{
 });
 function winterMeme(cmd){const c=cmd.toLowerCase();return pickQuip(c.includes('ospf')?'ospf':c.includes('address')?'address':c.includes('vc-id')?'vc':c.includes('interface')?'port':'typo')}
 applyTheme();
-</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=10"></script><script src="packet-theatre.js?v=10"></script><script src="kr-variants.js?v=10"></script><script src="kr-topology.js?v=10"></script><script src="kr-paper.js?v=10"></script><script src="study.js?v=10"></script><script src="workspace.js?v=10"></script><script src="coach.js?v=10"></script><script src="stage2-ui.js?v=10"></script><script src="christmas.js"></script>
+</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=10"></script><script src="packet-theatre.js?v=10"></script><script src="kr-variants.js?v=11"></script><script src="kr-topology.js?v=11"></script><script src="kr-paper.js?v=10"></script><script src="study.js?v=11"></script><script src="workspace.js?v=10"></script><script src="coach.js?v=11"></script><script src="stage2-ui.js?v=10"></script><script src="christmas.js"></script>
 <script>
 const pendingMenu=document.getElementById('menuLoading');
 if(pendingMenu)pendingMenu.firstChild.textContent='Не удалось запустить меню. Проверь доступность файлов тренажёра. ';
