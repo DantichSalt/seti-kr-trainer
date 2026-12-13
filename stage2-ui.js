@@ -23,14 +23,8 @@ let cn;try{cn=localStorage.getItem('seti-v5-case');if(!bank.caseNumbers.includes
     try { return JSON.parse(localStorage.getItem('seti.stage2.humor.recent') || '[]'); } catch (_) { return []; }
   }
 
-  function chooseHumor() {
-    const bad = document.querySelector('#main .feed.bad, #main .cfgWarn, #main .issue');
-    const good = document.querySelector('.feed.good, .cfgProgress');
-    const category = bad ? 'errors' : good ? 'success' : document.getElementById('clock') ? 'examNotes' : 'announcements';
-    const values = humor[category];
-    const context=(bad?.textContent||current().name+' '+devstate(current()).stack.join(' ')).toLowerCase();
-    const categoryKey=Object.keys(values).find(k=>context.includes(k.toLowerCase()));
-    const messages=Array.isArray(values)?values:values[categoryKey]||Object.values(values||{}).flat();
+  function chooseHumor(kind,key) {
+    const messages=humor[kind]?.[key]||humor.announcements;
     const recent = recentHumor();
     const available = messages.filter(message => !recent.includes(message));
     const text = randomFrom(available.length ? available : messages, 'Пакет ждёт следующую проверку.');
@@ -39,131 +33,89 @@ let cn;try{cn=localStorage.getItem('seti-v5-case');if(!bank.caseNumbers.includes
     return text;
   }
 
-  function renderHumorPanel(taskColumn) {
-    if (!taskColumn || document.querySelector('.stage2-humor')) return;
-    const panel = document.createElement('aside');
-    panel.className = 'stage2-humor';
-    panel.setAttribute('aria-live', 'polite');
-    panel.innerHTML = '<strong>Сетевой комментарий</strong><p>' + esc(chooseHumor()) + '</p><button type="button" class="secondary">Ещё реплика</button>';
-    panel.querySelector('button').onclick = () => panel.querySelector('p').textContent = chooseHumor();
-    taskColumn.append(panel);
+function installStatus(bench){
+  const strip=document.createElement('div');
+  strip.id='networkStatus';
+  strip.innerHTML='<span role="status"></span>';
+  const again=button(strip,'↻',()=>networkNote(strip.dataset.event,strip.dataset.label,strip.dataset.key));
+  again.title='Ещё реплика';again.setAttribute('aria-label',again.title);
+  bench.after(strip);
+  networkNote('device',current().name);
+}
+function networkNote(event,label='',key='syntax'){
+  const strip=$('networkStatus');if(!strip)return;
+  const titles={device:'Выбран узел',accepted:'Принято',bad:'Ошибка ввода',applied:'Применено',saved:'Сохранено',
+    repaired:'Исправлено',restored:'Связность восстановлена',zone:'Зона создана',failed:'Проверка не пройдена',check:'Проверка',finished:'Задание выполнено'};
+  Object.assign(strip.dataset,{event,label,key});
+  const text=strip.querySelector('span');
+  const message=event==='device'?chooseHumor('announcements'):
+    event==='zone'?randomFrom(['Теперь бы ещё кого-нибудь туда поселить.','Без интерфейса это пока табличка на двери.','Осталось выдать пропуска пакетам.']):
+    chooseHumor(['bad','failed'].includes(event)?'errors':'success',key);
+  text.textContent=(titles[event]||'Сеть')+' · '+label+' — '+message;
+  text.title=text.textContent;
+}
+function commandNote(d,raw,ok,repair,previous){
+  const m=moduleNow(),s=devstate(d);
+  const check=/^(show |ping |ip route$|nmcli (?:device show|con show))/.test(raw);
+  const ping=packetTrace!==previous&&packetTrace;
+  const saved=/^(write|confirm)$/.test(raw),apply=/^(commit|nmcli con up )/.test(raw);
+  if(m.source&&ok){
+    if(check&&(!ping||ping.ok))s.seen[raw]=true;
+    if(apply||s.mode==='cfg'&&d.os==='EcoRouter')s.seen={};
   }
-
-  function markWindow(element, title) {
-    if (!element || element.classList.contains('stage2-window')) return;
-    element.classList.add('stage2-window');
-    element.dataset.stage2Title = title;
-    const existing = element.querySelector('.stage2-titlebar, .thead, .mapHead');
-    const bar = existing || document.createElement('div');
-    element.classList.add('stage2-has-title');
-    if (!existing) {
-      bar.className = 'stage2-titlebar';
-      bar.textContent = title;
-      element.prepend(bar);
-    } else if (existing.classList.contains('thead') || existing.classList.contains('mapHead')) {
-      existing.classList.add('stage2-titlebar');
-    }
-    if (!bar.querySelector('[data-stage2-reset]')) {
-      const reset = document.createElement('button');
-      reset.type = 'button';
-      reset.textContent = '↺';
-      reset.title = 'Восстановить положение окна';
-      reset.dataset.stage2Reset = '';
-      reset.onclick = event => {
-        event.stopPropagation();
-        resetWindow(element);
-      };
-      bar.append(reset);
-    }
-    const pin=button(bar,'◇',()=>{
-      const active=element.classList.toggle('pinned');
-      pin.setAttribute('aria-pressed',String(active));
-      pin.textContent=active?'◆':'◇';
-      saveWindow(element);
-    });
-    pin.title='Закрепить окно поверх остальных';
-    pin.className='pinButton';
-    restoreWindow(element);
-    enableDrag(element, bar);
-  }
-
-  function windowStore() {
-    try { return JSON.parse(localStorage.getItem('seti.stage2.windows') || '{}'); } catch (_) { return {}; }
-  }
-
-  function saveWindow(element) {
-    const data = windowStore();
-    data[element.dataset.stage2Title] = {transform:element.style.transform,pinned:element.classList.contains('pinned')};
-    try { localStorage.setItem('seti.stage2.windows', JSON.stringify(data)); } catch (_) {}
-  }
-
-  function restoreWindow(element) {
-    const value = windowStore()[element.dataset.stage2Title];
-    if (!value || matchMedia('(max-width:700px)').matches) return;
-    element.style.transform = typeof value==='string'?value:value.transform||'';
-    const bounds=element.getBoundingClientRect();
-    if(bounds.right<80||bounds.left>innerWidth-80||bounds.top<0||bounds.top>innerHeight-30)element.style.transform='';
-    if(value.pinned)element.querySelector('.pinButton').click();
-  }
-
-  function resetWindow(element) {
-    if(element.classList.contains('pinned'))element.querySelector('.pinButton').click();
-    const data = windowStore();
-    delete data[element.dataset.stage2Title];
-    element.style.transform = '';
-    element.style.width = element.style.height = '';
-    try { localStorage.setItem('seti.stage2.windows', JSON.stringify(data)); } catch (_) {}
-  }
-
-  function enableDrag(element, bar) {
-    if (bar.dataset.dragBound) return;
-    bar.dataset.dragBound = '1';
-    bar.addEventListener('pointerdown', event => {
-      if (matchMedia('(max-width:700px)').matches || event.target.closest('button')) return;
-      event.preventDefault();
-      const startX = event.clientX, startY = event.clientY;
-      const match = (element.style.transform || '').match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);
-      const originX = match ? Number(match[1]) : 0, originY = match ? Number(match[2]) : 0;
-      bar.setPointerCapture?.(event.pointerId);
-      const rect=element.getBoundingClientRect();
-      const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-      const move = moveEvent => {
-        element.style.transform = 'translate(' + (originX + clamp(moveEvent.clientX - startX,50-rect.right,innerWidth-rect.left-60)) + 'px, ' + (originY + clamp(moveEvent.clientY - startY,-rect.top,innerHeight-rect.top-35)) + 'px)';
-      };
-      const stop = () => {
-        bar.removeEventListener('pointermove', move);
-        bar.removeEventListener('pointerup', stop);
-        saveWindow(element);
-      };
-      bar.addEventListener('pointermove', move);
-      bar.addEventListener('lostpointercapture', stop, {once: true});
-    });
-  }
-
-
+  if(!$('networkStatus'))return;
+  const key=saved||apply?'commit':check?'check':raw.match(/interface|ospf|bgp|nat|vrrp|dhcp|bfd|qos|firewall|route|\bip\b/)?.[0]||'syntax';
+  const failed=ping&&!ping.ok||check&&!m.free&&d.checks.some(c=>c.cmd===raw&&!s.seen[c.cmd]);
+  const event=!ok?'bad':failed?'failed':ping?.kind==='repair'?'restored':saved?'saved':apply?'applied':
+    check?'check':repair?'repaired':raw.startsWith('security zone ')?'zone':'accepted';
+  networkNote(event,d.name+' · '+raw.split(' ').slice(0,3).join(' '),key);
+}
+function reportCompletion(m){
+  if(store.view!=='practice'||!$('networkStatus'))return;
+  const strip=$('networkStatus'),done=complete(m);
+  if(done&&strip.dataset.done==='false')networkNote('finished',m.title,'check');
+  strip.dataset.done=String(done);
+}
 function navigate(view) {
+  if(view==='exam'&&store.krExam?.finished&&!store.krExam.logged)return krOpenResult();
+  if(view==='exam'&&store.krExam&&!store.krExam.finished){
+    if(krTick()||store.krExam.finished)return krOpenResult();
+    return krStart(1,true);
+  }
   elapsed();
+  if(view==='practice'||view==='full'){
+    store.practiceMode=view==='full'?'full':'topics';
+    view='practice';
+  }
   store.view = view;
   save();
   if (!timedOut()) render();
   window.scrollTo(0,0);
 }
 function showSection(view) {
-  const page = ['exam','free','source','practice'].includes(view) ? 'workspace' : view;
+  document.querySelector('.layout>aside .coachCmd')?.remove();
+  const page = ['exam','free','source','practice','real'].includes(view) ? 'workspace' : view;
   document.querySelectorAll('body > .page').forEach(el => el.hidden = el.id !== page);
   document.querySelectorAll('#nav button').forEach(btn => {
-    const active = btn.dataset.view === (['free','source'].includes(view)?'practice':view);
+    const active = btn.dataset.view === (krTimed()?'exam':view==='source'?'real':view==='practice'&&unifiedMode()?'full':view);
     btn.classList.toggle('on',active);
     if(active) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
   });
+  if(!document.hidden)updateTitle(false);
   $('workspace').classList.toggle('examdesk',view==='exam');
   $('workspace').classList.remove('consoleWide');
+  if(page!=='labs'&&$('labContent').childElementCount)$('labContent').replaceChildren();
   if (page !== 'workspace') $('main').replaceChildren();
   if(view==='record') drawRecord();
   return page==='workspace' || page==='labs';
 }
 
+function labProgress(n){
+  const blocks=Object.values(store.labBook[n]||{});
+  const row=document.querySelector('#labs tbody').rows[n-1];
+  row.cells[2].textContent=blocks.length && blocks.every(x=>x.done)?'✓':blocks.some(x=>x.n)?'Начато':'—';
+}
 function prepareLab(no) {
   const list = document.querySelector('#labs tbody');
   manuals.forEach(({title},i)=>{
@@ -174,8 +126,7 @@ function prepareLab(no) {
       row.innerHTML='<td>'+n+'</td><td><a href="#labs" data-lab="'+n+'">'+esc(title.replace(/^ЛР\d+\. /,''))+'</a></td><td>—</td>';
     }
     row.classList.toggle('currentRow',no===n);
-    const blocks=Object.values(store.labBook[n]||{});
-    row.cells[2].textContent=blocks.length && blocks.every(x=>x.done)?'✓':blocks.some(x=>x.n)?'Начато':'—';
+    labProgress(n);
   });
   $('labnote').textContent=humor.labNotes[(no-1)%humor.labNotes.length];
   $('labcrumb').textContent='ЛР'+no;
@@ -189,8 +140,11 @@ function prepareLab(no) {
   $('labStart').onclick=()=>{
     apply();
     const drill=$('labContent').querySelector('.labDrill');
-    if(!inputs[0].checked && drill)drill.open=true;
-    $('labContent').scrollIntoView();
+    if(!inputs[0].checked && drill){
+      for(let d=drill;d;d=d.parentElement.closest('details'))d.open=true;
+      drill.scrollIntoView({block:'center'});
+      drill.querySelector('textarea:not([hidden]),button:not([hidden])')?.focus({preventScroll:true});
+    }else $('labContent').scrollIntoView();
   };
 }
 function drawRecord(){
@@ -198,12 +152,13 @@ function drawRecord(){
   const log=document.querySelector('#record tbody');
   const passed=Object.entries(store.practice.stages||{}).filter(([,state])=>state.verdict);
   const errors=Object.entries(store.cliErrors||{}).sort((a,b)=>b[1]-a[1]);
+  const topicName=id=>titles[id.replace(/^(lesson|incident)\//,'').split('~')[0]]||id;
   lines[2].textContent='Тем с результатом проверки — '+passed.length+' · Завершено КР — '+(store.examCount||0);
   lines[3].textContent='Ошибки ввода — '+errors.reduce((sum,[,count])=>sum+count,0);
   const rows=[
-    ...(store.examHistory||[]).map(e=>[e.timeout?'Время истекло':'Сдано','КР · вариант '+e.ticket,e.result]),
-    ...errors.map(([id,n])=>['Ошибка',titles[id]||id,'Ошибок ввода — '+n]),
-    ...passed.map(([id])=>['Проверка',titles[id]||id,'Есть результат'])
+    ...(store.examHistory||[]).map(e=>[e.timeout?'Время истекло':'Сдано','КР · вариант '+e.ticket+(e.setId?' · набор '+e.setId:''),e.result]),
+    ...errors.map(([id,n])=>['Ошибка',topicName(id),'Ошибок ввода — '+n]),
+    ...passed.map(([id])=>['Проверка',topicName(id),'Есть результат'])
   ];
   if(rows.length)log.innerHTML=rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
   document.querySelector('#record h2:last-of-type + p').textContent=errors.length?
@@ -226,13 +181,6 @@ function examToolbar(){
   const toolbar=$('examBar').content.firstElementChild.cloneNode(true);
   $('main').prepend(toolbar);
   const attempt=store.exam;
-  if(!attempt){
-    sourceLauncher(toolbar.querySelector('.inside'));
-    const note=document.createElement('p');
-    button(toolbar.querySelector('.inside'),'КР №1 · подготовка и экзамен',krPrep);
-    note.textContent='Билеты 1–10 используют учебные адреса. Для варианта 3 по фотографии доступны тренировка и отдельный экзамен.';
-    toolbar.querySelector('.inside').append(note);
-  }
   const active=attempt&&!attempt.finished;
   const select=$('examvariant');
   for(const k of Object.keys(VARIANTS))select.add(new Option('Вариант '+k,k));
@@ -273,65 +221,6 @@ function openDraft(){
   $('scratch').oninput=e=>{session.scratch=e.target.value;save()};
   $('scratch').focus();
 }
-function resetDesktop(){
-  document.querySelectorAll('.stage2-window').forEach(resetWindow);
-}
-function enhanceWorkspace(m){
-  const bench=document.querySelector('.workbench');
-  const dock=document.createElement('section');
-  dock.className='networkDock win';
-  dock.append(document.querySelector('.mapPanel'),$('workspaceAddresses'));
-  bench.prepend(dock);
-  $('workspaceAddresses').open=true;
-  delete $('workspaceAddresses').dataset.device;
-  refreshParameters(m);
-  const task=document.querySelector('.taskColumn');
-  const checks=task.querySelector('.checkPanel');
-  const terminal=document.querySelector('.terminal');
-  if(checks){
-    bench.append(checks);
-    checks.classList.add('win','exwindow');
-    checks.querySelector('h2').hidden=true;
-    markWindow(checks,'Проверки');
-  }
-  task.classList.add('win','exwindow');
-  task.firstElementChild.classList.add('notepaper');
-  markWindow(task,'Условие задания');
-  markWindow(terminal,'Терминал');
-  markWindow(dock,'Топология');
-  if(m.source)sourcePanel(task,m);
-  if(store.view==='practice'){
-    const access=document.querySelector('.workspaceHeader .actions');
-    const toggle=$('hint');
-    toggle.textContent='Подсказки';
-    toggle.className='hintLauncher';
-    access.prepend(toggle);
-    const panel=$('taskHint');
-    task.querySelector('.stage2-titlebar').after(panel);
-    toggle.onclick=()=>{toggleHint();task.scrollTop=0};
-    $('answer').hidden=true;
-  }
-  renderHumorPanel(task);
-  const bar=document.createElement('div');
-  bar.className='extaskbar';
-  $('main').append(bar);
-  button(bar,'▣ Пуск',()=>navigate('home'));
-  if(store.view!=='exam')button(bar,m.free?'Тренажёр':'Свободный стенд',()=>navigate(m.free?'practice':'free'));
-  if(store.view==='practice')sourceLauncher(bar);
-  button(bar,'Адреса',()=>dial('Сетевые параметры',parameterTable(m),[['Закрыть']]));
-  button(bar,'Терминал',()=>$('commandLine').focus());
-  button(bar,'Условие задания',()=>task.scrollIntoView({block:'nearest'}));
-  button(bar,'Черновик',openDraft);
-  if(store.view==='practice'&&!m.unified){
-    button(bar,'План повторения',revisionPlan);
-    button(bar,'Мои ошибки',()=>mistakes((store.practice.faults||[]).filter(f=>titles[f.topic])));
-  }
-  button(bar,'Восстановить окна',resetDesktop);
-  if(store.view==='exam')examToolbar();
-  if(store.view==='free'||store.view==='source')$('practiceNav').classList.add('on');
-}
-
-
 function actualIP(m,name,port){
   const d=m.devices.find(x=>x.name===name.split(' ·')[0]);
   if(!d)return '—';
@@ -358,7 +247,7 @@ function parameterTable(m){
     const d=m.devices.find(x=>x.name===name.split(' ·')[0]);
     const st=d&&devstate(d,m);
     const cfg=d?activeCfg(d):{};
-    const routes=Object.keys(cfg).filter(k=>cfg[k]&&/(^|\|)ip route /.test(k)).map(k=>k.split(' ').at(-1));
+    const routes=Object.keys(cfg).filter(k=>cfg[k]&&/(^|\|)ip route /.test(k)).map(k=>k.replace(/ bfd$/,'').split(' ').at(-1));
     const gw=st?.active&&st.pcOptions?.gw4 || routes.join(', ') || (!exam&&!m.free&&d?.gw?'План '+d.gw:'—');
     return [name,port,exam?networkOf(val):m.free?addrStatus(name,port):val,actualIP(m,name,port),gw];
   });
@@ -366,6 +255,7 @@ function parameterTable(m){
 }
 function refreshParameters(m){
   const table=$('workspaceAddresses');
+  if(m.source)return refreshPaper(m,table);
   const previous=table.querySelector('.tabler');
   const who=current().name;
   const html=parameterTable(m);
@@ -422,9 +312,24 @@ function selectConnection(el,model,edge,m,expanded){
   out.innerHTML='<b>'+esc(edge.name||edge.u+' ↔ '+edge.v)+'</b>'+tableGrid(['Устройство','Интерфейс',store.view==='exam'?'Настроено':'Адрес'],ends);
   el.querySelectorAll('[data-edge]').forEach(g=>g.classList.toggle('linked',g.dataset.edge===edgeKey(edge.u,edge.v)));
   el.querySelectorAll('[data-node]').forEach(g=>g.classList.toggle('linked',[edge.u,edge.v].includes(g.dataset.node)));
-  $('workspaceAddresses').querySelectorAll('tbody tr').forEach(row=>row.classList.toggle('portPeer',ends.some(([n,p])=>row.cells[0].textContent===n&&row.cells[1].textContent===p)));
+  const sheet=$('workspaceAddresses');
+  sheet.querySelectorAll('.portPeer').forEach(row=>row.classList.remove('portPeer'));
+  for(const [name,port] of ends){
+    const idx=m.source?m.rows.findIndex(([n,p])=>n===name&&p===port):-1;
+    if(sheet.dataset.sheet==='source'){
+      const cell=krCells[idx];if(!cell)continue;
+      sheet.querySelectorAll('tbody tr')[cell[0]].cells[cell[1]].classList.add('portPeer');
+    }else{
+      const tr=m.source?sheet.querySelectorAll('tbody tr')[idx]:[...sheet.querySelectorAll('tbody tr')].find(row=>row.cells[0].textContent.split(' ·')[0]===name&&row.cells[1].textContent===port);
+      tr?.classList.add('portPeer');
+    }
+  }
   const peerRow=$('workspaceAddresses').querySelector('.portPeer');
-  if(peerRow)peerRow.closest('.tabler').scrollTop=peerRow.offsetTop-peerRow.closest('table').tHead.offsetHeight;
+  if(peerRow){
+    const scroller=peerRow.closest('.tabler');
+    scroller.scrollTop=peerRow.closest('tr').offsetTop-peerRow.closest('table').tHead.offsetHeight;
+    if(peerRow.tagName==='TD')scroller.scrollLeft=peerRow.offsetLeft-scroller.clientWidth/2;
+  }
   button(out,'Закрыть',()=>{
     out.replaceChildren();out.hidden=true;
     $('workspaceAddresses').querySelectorAll('.portPeer').forEach(row=>row.classList.remove('portPeer'));
@@ -433,32 +338,7 @@ function selectConnection(el,model,edge,m,expanded){
 }
 function openSolverMap(m){
   dial('Топология · '+m.title,'<div id="zoomBar"></div><div id="expandedMap"></div><div id="mapReadout"></div>',[['Закрыть']]);
-  const pane=$('expandedMap'),bar=$('zoomBar');
-  solverMap(pane,m,true,true);
-  const svg=pane.querySelector('svg');
-  const start=svg.getAttribute('viewBox');
-  const box=svg.viewBox.baseVal;
-  let scale=1;
-  function zoom(factor){
-    const prev=scale;
-    scale=Math.max(1,Math.min(10,scale*factor));
-    if(scale===1){svg.setAttribute('viewBox',start);return}
-    const k=prev/scale;
-    box.x+=box.width*(1-k)/2;
-    box.y+=box.height*(1-k)/2;
-    box.width*=k;box.height*=k;
-  }
-  button(bar,'−',()=>zoom(1/1.35));
-  button(bar,'Вписать всё',()=>zoom(0));
-  button(bar,'+',()=>zoom(1.35));
-  pane.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15)};
-  pane.onpointerdown=e=>{
-    if(scale===1||e.target.closest('[role=button]'))return;
-    pane.setPointerCapture(e.pointerId);
-    const x=box.x,y=box.y,unit=svg.getScreenCTM().a;
-    pane.onpointermove=p=>{box.x=x+(e.clientX-p.clientX)/unit;box.y=y+(e.clientY-p.clientY)/unit};
-    pane.onlostpointercapture=()=>pane.onpointermove=null;
-  };
+  solverMap($('expandedMap'),m,true,true);
 }
 
 document.addEventListener('click',e=>{
@@ -468,7 +348,7 @@ document.addEventListener('click',e=>{
   if(!nav)return;
   const target=nav.dataset.view||nav.hash.slice(1);
   if(target==='contents')$('contents').open=true;
-  if(!['home','labs','exam','practice','sim','wiki','record'].includes(target))return;
+  if(!['home','labs','exam','practice','full','real','free','sim','wiki','record'].includes(target))return;
   e.preventDefault();
   if(nav.dataset.lab)store.labNo=Number(nav.dataset.lab);
   navigate(target==='sim'?'practice':target);
@@ -487,6 +367,7 @@ store.view='home';
 timedOut();
 render();
 setInterval(tick,1000);
+$('menuLoading')?.remove();
 
 
 // На схеме сохраняются только известные порты. Подпись сети не заменяет имя порта.
@@ -547,30 +428,6 @@ function wireCaptions(model,pts,half,step,w,h){
   return result.join('');
 }
 
-const helpNames=['Направление','Теория','Синтаксис','Конкретный шаг','Полный разбор'];
-function manualHelp(parent,provider){
-  let level=-1;
-  const launch=button(parent,'Подсказки',()=>show(level===-1?0:-1));
-  launch.className='hintLauncher';
-  const panel=document.createElement('section');
-  panel.className='hintbox win';panel.hidden=true;parent.append(panel);
-  function show(n){
-    level=n;panel.hidden=n<0;panel.replaceChildren();
-    launch.setAttribute('aria-expanded',String(n>=0));
-    launch.textContent=n<0?'Подсказки':'Скрыть подсказки';
-    if(n<0)return;
-    const head=document.createElement('div');head.className='bar';
-    head.textContent=helpNames[n]+' · '+(n+1)+' из 5';panel.append(head);
-    if(n>0)button(panel,'Назад',()=>show(n-1));
-    if(n<4)button(panel,helpNames[n+1],()=>show(n+1));
-    const text=document.createElement(n>=2?'pre':'div');text.className='hintText';
-    text.textContent=provider(n);panel.append(text);
-  }
-  panel.refreshHint=()=>{if(level>=0)panel.querySelector('.hintText').textContent=provider(level)};
-  return {launch,panel,show};
-}
-// Для работ без готовой SVG извлекаются только явно написанные адреса.
-// Совпадающий префикс сам по себе не доказывает физическую связь.
 function labAddressRows(blocks,no){
   const rows=[];
   for(const block of blocks){
@@ -619,6 +476,15 @@ function studyLab(no,article,mode){
     }
     if(no===18)brief.append(article.querySelector('p').cloneNode(true));
   }
+  const map=brief.querySelector('.labMap');
+  if(map){
+    const bar=document.createElement('div');bar.className='mapHead';map.before(bar);
+    mapControls(map,bar);
+    button(bar,'Открыть схему',()=>{
+      dial('Топология · ЛР '+no,'<div id="zoomBar"></div><div id="expandedMap">'+networkSvg(ref,{fit:true})+'</div>',[['Закрыть']]);
+      mapControls($('expandedMap'),$('zoomBar'));
+    });
+  }
   article.prepend(brief);
   if(mode==='guided'){
     const note=document.createElement('p');
@@ -634,6 +500,9 @@ function studyLab(no,article,mode){
       const details=document.createElement('details'),head=document.createElement('summary');
       head.textContent='Разобрать параметры блока';details.append(head);
       const name=pre.previousElementSibling?.textContent.trim().slice(0,44)||'Узел';
+      const box=pre.nextElementSibling;
+      const lines=pre.textContent.split('\n').map(l=>l.trim()).filter(l=>l&&!/^[!#]/.test(l));
+      if(box?.classList.contains('labDrill')&&lines.length)labCoach(box,pre,box,lines,name,name,ref,no);
       const d={name,os:/nmcli|hostnamectl/.test(pre.textContent)?'ALT Linux':/EcoRouter|ECO-/i.test(name)?'EcoRouter':'',checks:[],hint:''};
       const notes=pre.textContent.split('\n').map(line=>line.trim()).filter(Boolean).map(cmd=>{
         const ip=cmd.split(/\s+/).find(cidrOK);
@@ -650,11 +519,13 @@ function studyLab(no,article,mode){
   const list=document.createElement('select');list.setAttribute('aria-label','Устройство и этап');desk.append(list);
   const area=document.createElement('div');desk.append(area);
   const selectBlock=i=>{
+    const visibility=['.coachHint','.coachCmd'].map(selector=>area.querySelector(selector));
     const {pre,box,lines,name,part}=sessions[i];area.replaceChildren();
     const update=()=>{const v=box.querySelector('summary').textContent;return Number(v.match(/(\d+) \//)?.[1]||0)};
+    const plan=deskSection(area,'Что необходимо настроить · '+name);
+    plan.append(document.createTextNode(part+' · '+lines.length+' строк. Проверяется ввод по методичке. Для проверки состояния сети используй раздел «По темам».'));
     const term=document.createElement('pre');term.className='screen';
     const refresh=()=>{
-      area.querySelector('.hintbox')?.refreshHint?.();
       term.textContent=name+' >\n'+lines.slice(0,update()).join('\n');
       list.options[i].text=(update()===lines.length?'✓ ':'')+part;
       term.scrollTop=term.scrollHeight;
@@ -666,11 +537,7 @@ function studyLab(no,article,mode){
     box.refreshLog=refresh;
     input.addEventListener('keydown',refresh);
     const tools=document.createElement('div');area.append(tools);
-    manualHelp(tools,n=>{
-      const cmd=lines[update()]||'Блок выполнен';
-      const syntax=cmd.replace(/\b(?:\d+\.){3}\d+(?:\/\d+)?/g,'<IP>').replace(/\b(?:ge\d+|e\d+|ens\d+|\d+\/\d+\/\d+)\b/g,'<порт>').replace(/\b\d+\b/g,'<число>');
-      return ['Уточни устройство и этап. '+part,ref?.summary||manuals[no-1].title,syntax,cmd,part+'\n'+pre.textContent+'\n'+(ref?.checks||[]).map(row=>row.join(' · ')).join('\n')][n];
-    });
+    labCoach(tools,pre,box,lines,name,part,ref,no,visibility);
     if(i+1<sessions.length)button(tools,'Следующий блок',()=>{list.selectedIndex=i+1;selectBlock(i+1)});
   };
   const sessions=blocks.map((pre,i)=>{

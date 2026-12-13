@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#172841"><title>Практика сетей · КР № 1</title>
-<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=7"></head>
+<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=10"></head>
 <body>
-<header><div class="brand"><span id="nodeTop">Узел «Керосинка»</span><small>сетевой тренажёр / студентам и сочувствующим</small></div><button id="themeSwitch"></button><button id="help">Справка</button></header><nav class="nav" aria-label="Разделы" id="nav"><button id="homeNav" data-view="home">Главная</button><button id="labsNav" data-view="labs">Лабораторные</button><button id="examNav" data-view="exam">Контрольные</button><button id="practiceNav" data-view="practice">Тренажёр</button><button id="wikiNav" data-view="wiki">Справочник</button><button id="recordNav" data-view="record">Личное дело</button></nav>
-<section class="page home" id="home"><div class="mast"><div class="emblems"><img src="data:image/gif;base64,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" alt="Старый компьютер и сетевое оборудование"></div><div><h1 id="site-title">Институт перспективных пересдач</h1><div class="en" id="site-subtitle">institute of promising retakes</div></div></div><div class="bulletin" id="bulletin">Объявление: отсутствие маршрута не является основанием для освобождения от контрольной работы.</div><div class="cols"><aside class="side"><b><u>Содержание сервера:</u></b><hr><a href="#labs">Лабораторные работы</a><a href="#exam">Контрольные работы</a><a href="#sim">Сетевая лаборатория</a><a href="#wiki">Справочные данные</a><a href="#record">Личное дело</a><hr><small>Портал временно работает.</small><a class="button88" href="#sim" id="banner1">IPv4 READY<br>NO ROUTE FOUND</a><a class="button88 alt" href="#wiki" id="banner2">RFC<br>ENJOYER</a><p class="tiny">Последнее обновление:<br>когда работало.</p><p><a href="#wiki" id="egg">?</a><small id="eggtext" aria-live="polite"></small></p></aside><main class="paper"><h2><u id="greeting">Уважаемые абоненты и случайные прохожие!</u></h2><figure class="oldfigure"><img src="data:image/gif;base64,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" alt="Рисунок старого компьютера рядом с сетевой стойкой"><i>Рис. 1. Сервер до вмешательства студента.</i></figure><p>Добро пожаловать на наш сервер. Здесь мы занимаемся поиском маршрутов, пропавших студентов и причин, по которым вчера всё работало. Ассемблер находится в ведении другого отдела. С ним у нас нет соседства.</p><p>Для начала работы рекомендуется ознакомиться с методическими указаниями. Если не помогло, зайдите в тренажёр. Если и это не помогло, обновите страницу.</p><p><a href="#labs">Методические материалы</a> | <a href="#exam">Варианты контрольной работы</a></p><div class="notice"><b><u>УСТАНОВЛЕНИЕ СОЕДИНЕНИЯ С ПОСЕТИТЕЛЕМ</u></b><p>Вы сюда добровольно или вас преподаватель маршрутизировал?</p><button data-reply="Добровольное подключение зарегистрировано. Пакеты обратно не возвращаем.">Добровольно</button><button data-reply="Маршрут принудительно установлен. Администрация ответственности за количество потраченных нервов не несёт.">Меня сюда маршрутизировали</button><button data-reply="Неправильный next-hop. Ассемблер — в соседнем кошмаре.">Я вообще на ассемблер шёл</button><button data-reply="Заходи. Пока бесплатно. Потом заплатишь нервными клетками.">Просто посмотреть</button><p id="reply" aria-live="polite"></p></div><p><a href="#sim">Войти в сетевую лабораторию &gt;&gt;</a></p><div class="au-search"><b>Поиск по серверу</b><form id="auform"><input id="auquery" aria-label="Поисковый запрос" placeholder="аутим" size="15"><button type="submit">Найти</button></form><div id="auresult" aria-live="polite"></div><small>Пасхалка: локальный шуточный поиск, не настоящий поисковик.</small></div><p class="smallnote">Если вам кажется, что сайт сломан, возможно, так и задумано. <button id="reroll">Обновить страницу</button></p></main></div></section>
+<header><div class="brand"><span id="nodeTop">Узел «Керосинка»</span><small>сетевой тренажёр / студентам и сочувствующим</small></div><button id="themeSwitch"></button><button id="help">Справка</button></header>
+<div id="menuLoading" role="status">Меню загружается… <a href="">Повторить загрузку</a></div>
+<nav class="nav" aria-label="Разделы" id="nav"><button id="homeNav" data-view="home">Главная</button><button id="labsNav" data-view="labs">Лабораторные</button><button id="examNav" data-view="exam">Контрольные</button><button id="practiceNav" data-view="practice">По темам</button><button id="fullNav" data-view="full">Полная тренировка</button><button id="realNav" data-view="real">По реальной КР</button><button id="freeNav" data-view="free">Свободный стенд</button><button id="wikiNav" data-view="wiki">Справочник</button><button id="recordNav" data-view="record">Личное дело</button></nav>
+<section class="page home" id="home"><div class="mast"><div class="emblems"><img src="data:image/gif;base64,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" alt="Старый компьютер и сетевое оборудование"></div><div><h1 id="site-title">Институт перспективных пересдач</h1><div class="en" id="site-subtitle">institute of promising retakes</div></div></div><div class="bulletin" id="bulletin">Объявление: отсутствие маршрута не является основанием для освобождения от контрольной работы.</div><div class="cols"><aside class="side"><b><u>Содержание сервера:</u></b><hr><a href="#labs">Лабораторные работы</a><a href="#exam">Контрольные работы</a><a href="#practice">По темам</a><a href="#full">Полная тренировка</a><a href="#real">По реальной КР</a><a href="#free">Свободный стенд</a><a href="#wiki">Справочные данные</a><a href="#record">Личное дело</a><hr><small>Портал временно работает.</small><a class="button88" href="#practice" id="banner1">IPv4 READY<br>NO ROUTE FOUND</a><a class="button88 alt" href="#wiki" id="banner2">RFC<br>ENJOYER</a><p class="tiny">Последнее обновление:<br>когда работало.</p><p><a href="#wiki" id="egg">?</a><small id="eggtext" aria-live="polite"></small></p></aside><main class="paper"><h2><u id="greeting">Уважаемые абоненты и случайные прохожие!</u></h2><figure class="oldfigure"><img src="data:image/gif;base64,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" alt="Рисунок старого компьютера рядом с сетевой стойкой"><i>Рис. 1. Сервер до вмешательства студента.</i></figure><p>Добро пожаловать на наш сервер. Здесь мы занимаемся поиском маршрутов, пропавших студентов и причин, по которым вчера всё работало. Ассемблер находится в ведении другого отдела. С ним у нас нет соседства.</p><p>Для начала работы рекомендуется ознакомиться с методическими указаниями. Если не помогло, зайдите в тренажёр. Если и это не помогло, обновите страницу.</p><p><a href="#labs">Методические материалы</a> | <a href="#exam">Варианты контрольной работы</a></p><div class="notice"><b><u>УСТАНОВЛЕНИЕ СОЕДИНЕНИЯ С ПОСЕТИТЕЛЕМ</u></b><p>Вы сюда добровольно или вас преподаватель маршрутизировал?</p><button data-reply="Добровольное подключение зарегистрировано. Пакеты обратно не возвращаем.">Добровольно</button><button data-reply="Маршрут принудительно установлен. Администрация ответственности за количество потраченных нервов не несёт.">Меня сюда маршрутизировали</button><button data-reply="Неправильный next-hop. Ассемблер — в соседнем кошмаре.">Я вообще на ассемблер шёл</button><button data-reply="Заходи. Пока бесплатно. Потом заплатишь нервными клетками.">Просто посмотреть</button><p id="reply" aria-live="polite"></p></div><p><a href="#free">Войти в свободный стенд &gt;&gt;</a></p><div class="au-search"><b>Поиск по серверу</b><form id="auform"><input id="auquery" aria-label="Поисковый запрос" placeholder="аутим" size="15"><button type="submit">Найти</button></form><div id="auresult" aria-live="polite"></div><small>Пасхалка: локальный шуточный поиск, не настоящий поисковик.</small></div><p class="smallnote">Если вам кажется, что сайт сломан, возможно, так и задумано. <button id="reroll">Обновить страницу</button></p></main></div></section>
 <section class="page labs" id="labs" hidden><div class="manual"><div class="manualtop">СЕТЕВЫЕ ТЕХНОЛОГИИ / МЕТОДИЧЕСКИЕ МАТЕРИАЛЫ <small>• HTML edition</small></div><h1>Лабораторный практикум</h1><div class="manualcols"><aside><b>Содержание</b><hr><table><thead><tr><th>№</th><th>Работа</th><th>Зачёт</th></tr></thead><tbody><tr><td>01</td><td><a href="#labs" data-lab="1">Межсетевой экран: LAN, WAN, DMZ</a></td><td>—</td></tr><tr><td>02</td><td><a href="#labs" data-lab="2">Screen-защита, NAT и DPI</a></td><td>—</td></tr><tr><td>03</td><td><a href="#labs" data-lab="3">OSPF</a></td><td>—</td></tr><tr><td>04</td><td><a href="#labs" data-lab="4">OSPF: virtual-link, Stub, NSSA</a></td><td>—</td></tr><tr><td>05</td><td><a href="#labs" data-lab="5">eBGP: loopback и фильтрация</a></td><td>—</td></tr><tr><td>06</td><td><a href="#labs" data-lab="6">iBGP: Route Reflector</a></td><td>—</td></tr><tr><td>07</td><td><a href="#labs" data-lab="7">PBR и MultiWAN</a></td><td>—</td></tr><tr><td>08</td><td><a href="#labs" data-lab="8">VRF, LT и GRE</a></td><td>—</td></tr><tr><td>09</td><td><a href="#labs" data-lab="9">BFD</a></td><td>—</td></tr><tr><td>10</td><td><a href="#labs" data-lab="10">Базовый QoS</a></td><td>—</td></tr><tr><td>11</td><td><a href="#labs" data-lab="11">Расширенный QoS</a></td><td>—</td></tr><tr><td>12</td><td><a href="#labs" data-lab="12">VRRP, IP SLA и Track</a></td><td>—</td></tr><tr><td>13</td><td><a href="#labs" data-lab="13">Резервирование DHCP и Firewall/NAT</a></td><td>—</td></tr><tr><td>14</td><td><a href="#labs" data-lab="14">GRE, L2TPv3 и IPIP</a></td><td>—</td></tr><tr><td>15</td><td><a href="#labs" data-lab="15">IPsec и GRE поверх VTI</a></td><td>—</td></tr><tr><td>16</td><td><a href="#labs" data-lab="16">DMVPN, OSPF и IPsec</a></td><td>—</td></tr></tbody></table></aside><article><p class="tiny">Содержание &gt; <span id="labcrumb">ЛР1</span></p><h2 id="labtitle">ЛР1. Межсетевой экран: LAN, WAN, DMZ</h2><hr><p><b>Порядок выполнения</b></p><ol><li>Изучить исходное задание и схему.</li><li>Определить устройства, интерфейсы и адресацию.</li><li>Настроить оборудование.</li><li>Проверить состояние сети и объяснить результат.</li></ol><p><b>Материалы:</b> исходная методичка, таблица адресации, схема, команды с пояснениями и ссылки на документацию.</p><fieldset><legend>Режим прохождения</legend><label><input type="radio" name="labmode"> Изучение</label><br><label><input type="radio" name="labmode" checked> Подробное обучение</label><br><label><input type="radio" name="labmode"> Самостоятельно</label><br><button type="button" id="labStart">Открыть рабочую область &gt;&gt;</button></fieldset><p><a href="https://docs.eltex-co.ru/">Eltex</a> | <a href="https://docs.ecorouter.ru/">EcoRouter</a> | <a href="#wiki">Справочник</a></p><p class="tiny" id="labnote">Если всё настроено, но ничего не работает, начните с проверки интерфейсов.</p><div id="labContent"></div></article></div></div></section>
 <section class="page wiki" id="wiki" hidden><article><h1>Сетевой справочник</h1><p><a href="#contents">Содержание</a> | <a href="https://linkmeup.gitbook.io/sdsm">Сети для самых маленьких</a></p><h2>Шлюз по умолчанию</h2><p>Когда узел отправляет пакет в удалённую сеть и использует маршрут по умолчанию, он передаёт пакет следующему узлу, указанному этим маршрутом.</p><div class="note"><b>Запоминалка:</b> пакет знает адрес назначения, но ему нужен выход из локальной сети. Шлюз — не телепорт, а следующий узел.</div><p>Синтаксис команд проверяется по документации конкретного производителя.</p><p><a href="https://docs.eltex-co.ru/">Eltex</a> | <a href="https://docs.ecorouter.ru/">EcoRouter</a></p><details id="contents"><summary>Темы и таблицы</summary><div id="topicIndex"></div></details><div id="topicText"></div></article></section>
 <section class="page record" id="record" hidden><div class="form"><div class="logbar">Служебное дело №<span id="caseNum">228</span> — просмотр журнала событий</div><div class="logmenu">Файл　 Вид　 Сведения　 Справка</div><div class="logbody"><h1>Личное дело абонента</h1><div class="line">Имя пользователя: неизвестно</div><div class="line">Статус: соединение установлено</div><div class="line">Пройдено тренировок: нет данных</div><div class="line">Ошибки: нет данных</div><h2>Журнал сетевых происшествий</h2><table class="eventlog"><thead><tr><th>Тип</th><th>Источник</th><th>Описание</th></tr></thead><tbody><tr><td>ℹ</td><td>Система</td><td>Пока нет записей о тренировках.</td></tr></tbody></table><h2>Доска почёта и позора</h2><p>Здесь появятся достижения, частые ошибки и темы для повторения. Неофициальные звания выдаются только за реальные результаты.</p><p id="recordnote" class="tiny"></p><p><a href="#labs">Вернуться к лабораторным работам</a></p></div></div></section>
-<div class="wrap page sim" id="workspace" hidden><div class="layout"><button id="freeNav" hidden>Свободный стенд</button><aside><div class="asideTop" id="sideTitle"></div><div class="sideList" id="menu"></div><select class="sideSelect" id="mobileMenu" aria-label="Выбрать тему"></select><p class="sideNote" id="sideNote"></p></aside><main id="main"></main></div></div>
+<div class="wrap page sim" id="workspace" hidden><div class="layout"><aside><div class="asideTop" id="sideTitle"></div><div class="sideList" id="menu"></div><select class="sideSelect" id="mobileMenu" aria-label="Выбрать тему"></select><p class="sideNote" id="sideNote"></p></aside><main id="main"></main></div></div>
 <dialog id="dialog" class="dial"><div id="dialogBody"></div></dialog>
 
 <template id="examBar"><div class="win extoolbar"><div class="bar">Network Examination Environment 2000 </div><div class="inside"><div class="exmenu"><button data-open="exDraft">Файл</button><button data-open="variant">Вариант</button><button data-open="devices">Устройства</button><button data-open="reset">Окна</button><button data-open="help">Справка</button></div><label>Вариант: <select id="examvariant"></select></label> <button type="button" data-open="exTopo">Топология</button> <button type="button" data-open="exData">Исходные данные</button> <button type="button" data-open="exPorts">Интерфейсы</button> <button type="button" data-open="exDraft">Черновик</button> <button type="button" data-open="exCheck">Чекер</button></div></div></template>
@@ -608,7 +610,7 @@ function linesFor(d){
  if(d.free&&d.os!=='ALT Linux')return freeCLILines(d);
  if(d.os==='ALT Linux'){
   const name=st.profileName||(d.addr?'static':'dhcp');
-  return [...pcTools,...(store.view==='source'?['ip route','ip address']:[]),...annotations(d).map(o=>o.name.replace('nmcli con ','nmcli connection ').replace(/(connection up )\S+/, '$1'+name)),...d.checks.map(o=>o.cmd),'nmcli connection modify '+name];
+  return [...pcTools,...(d.free?['ip route','ip address']:[]),...annotations(d).map(o=>o.name.replace('nmcli con ','nmcli connection ').replace(/(connection up )\S+/, '$1'+name)),...d.checks.map(o=>o.cmd),'nmcli connection modify '+name];
  }
  if(st.mode==='exec')return [d.os==='EcoRouter'?'configure terminal':'configure','show version','show running-config',...d.checks.map(o=>o.cmd),...(d.os==='EcoRouter'?['write']:['commit','confirm','show configuration changes','show ip interfaces'])];
  const rows=annotations(d).filter(o=>o.ctx.join('|')===st.stack.join('|'));
@@ -866,7 +868,9 @@ function runPC(d,input,msg,err){
 function renderConfig(d,obj){
  function collect(tree,ctx,depth){let a=[];for(const r of tree){const name=typeof r==='string'?r:r.name;if(!obj[path(ctx,name)])continue;a.push(' '.repeat(depth)+name);if(typeof r!=='string'){const sub=obj[path([...ctx,name],'ip firewall disable')]&&!r.sub.includes('ip firewall disable')?[...r.sub,'ip firewall disable']:r.sub;a.push(...collect([...sub,...Object.keys(obj).filter(k=>(k.startsWith(path([...ctx,name],'ip address '))||k.startsWith(path([...ctx,name],'ip ospf area ')))&&k.split('|').length===ctx.length+2).map(k=>k.split('|').at(-1)).filter(v=>!sub.includes(v))],[...ctx,name],depth+1));a.push(' '.repeat(depth)+'exit')}}return a}
  return collect(d.tree,[],0).join('\n')||'Дополнений к исходной конфигурации пока нет.'}
-function cmdRun(d,raw){const s=stage();const ok=executeCommand(d,raw);
+function cmdRun(d,raw){const s=stage(),repair=devstate(d).problem,previous=packetTrace;
+ const ok=executeCommand(d,raw);
+ commandNote(d,raw,ok,repair,previous);
  if(ok&&moduleNow().incident&&allSaved()){
   const m=moduleNow(),proof={ospf:'show ip route',fw:'show ip nat translations',dpi:'show ip firewall counters LAN ISP',bfdO:'show bfd neighbors',nssa:'show ip ospf 1 database nssa-external',classes:'show qos policy binding'}[m.id];
   if(devstate(d).seen[proof]&&resolveCLI(d,raw).line===proof)s.verifiedRepair=true;
@@ -895,6 +899,7 @@ function executeCommand(d,raw){const st=devstate(d),m=moduleNow(),s=stage(),p=pr
   return msg(count+' packets transmitted, '+(ok?count:0)+' received, '+(ok?0:100)+'% loss'+(ok?'':' · '+packetTrace.reason));
  }
  if(m.free){
+  if(isPC&&st.mode==='exec'&&showPcNetwork(st,x,msg))return true;
   if(m.source&&st.mode==='exec'&&krShow(m,d,x,msg))return true;
   const accepted=executeFree(d,x,msg,err);
   if(m.source&&accepted&&/^(commit|confirm|nmcli connection (?:up|modify) |write)/.test(x))krLease(m);
@@ -1039,7 +1044,7 @@ function submit(){
  if(!raw)return;
  const commands=(d.os==='ALT Linux'?raw.replaceAll(';','\n'):raw).replace(/\\\s*\n/g,' ').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  scrollAction(()=>{
-  const guided=Boolean($('taskHint')?.childElementCount||stage().answersViewed?.[d.name]);
+  const guided=Boolean($('taskHint')?.open||document.querySelector('.coachCmd[open]')||stage().answersViewed?.[d.name]);
   const failed=commands.findIndex(command=>{
    const ok=cmdRun(d,command);
    if(ok&&store.view==='practice'){const state=stage();state.entered=(state.entered||0)+1;if(guided)state.guided=(state.guided||0)+1}
@@ -1190,7 +1195,7 @@ function parameterGuide(d,cmd){
  if(rows.length)return 'Сверь значения с таблицей: '+rows.slice(0,3).map(r=>r.join(' · ')).join('; ')+'.';
  return /^(exit|end|confirm|commit|write|enable|configure|show|exec)/.test(cmd)?'После ввода проверь приглашение консоли или вывод команды.':'Номер, имя объекта и направление сверь с условием устройства '+d.name+'. Используй то же имя во всех его привязках.';
 }
-function docCard(d,cmd,ctx=[]){
+function docLink(d,cmd,ctx=[]){
  const os=d.os,m=moduleNow(),key=[m.id,os,...ctx,cmd].join('|').replace(/\d+(?:\.\d+){3}(?:\/\d+)?/g,'IP'),page=referencePages[key]||referencePages['addr|'+key.split('|').slice(1).join('|')]||(
  cmd==='no rule 5'?1086:cmd==='ip ospf network point-to-point'?(os==='EcoRouter'?221:831):cmd==='show ip ospf interface'?232:cmd==='show ip ospf interface gigabitethernet 1/0/2'?861:cmd==='show qos interface shapers gigabitethernet 1/0/2'?1218:cmd==='interface e0'&&os==='EcoRouter'?223:
  cmd.startsWith('pool ')?478:cmd.startsWith('ip address-range ')?466:cmd.startsWith('action source-nat pool ')?462:null);
@@ -1204,68 +1209,11 @@ function docCard(d,cmd,ctx=[]){
   url=(os==='EcoRouter'?'https://docs.rdpin.ru/EcoRouter-UserGuide.pdf':'https://docs.eltex-co.ru/download/attachments/52497571/ESR-Series_CLI_1.34.pdf')+'#page='+page;
   label=(os==='EcoRouter'?'EcoRouterOS':'Eltex CLI 1.34')+(page?' · стр. '+page:' · руководство');if(!page)url=url.split('#')[0];
  }
- return '<div class="cmdcard"><code>'+esc(cmd)+'</code><small>'+esc(ctx.length?'Режим · '+ctx.join(' → '):os==='ALT Linux'?'Терминал ALT · root':d.os)+'</small><p>'+esc(explanation(d,cmd,ctx))+'</p><p>'+esc(parameterGuide(d,cmd))+'</p>'+(/^(?:ip address |nmcli con add|security zone-pair |virtual-link |network |match application|bfd session|service-policy |ip failover|ip ospf bfd-enable|traffic-shape|rate-limit)/.test(cmd)?(m.unified?'':comparison(m.id)):'')+'<details><summary>Источник</summary><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a></details></div>';
+ return '<details><summary>Источник</summary><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a></details>';
 }
-function breakdown(d){
- const rows=[],stack=[];for(const raw of solution(d).split(/\n|; /)){
-  const cmd=raw.trim();const isExit=cmd==='exit';if(isExit)stack.pop();
-  const found=annotations(d).find(o=>o.name===cmd&&o.ctx.join('|')===stack.join('|'));
-  rows.push(docCard(d,cmd,found?.ctx||[]));if(found?.branch)stack.push(cmd);
- }
- for(const cmd of practiceDiagnostics(d))rows.push(docCard(d,cmd));
- return rows.join('');
-}
-function hintCard(d,syntaxOnly=false){
- const st=devstate(d);let cmd,ctx=[];
- if(st.mode==='exec'&&d.os!=='ALT Linux'){
-  if(st.pending)cmd='confirm';
-  else if(annotations(d).every(o=>st.candidate[o.key]))cmd=savedAll(d)?d.checks[0]?.cmd:d.os==='EcoRouter'?'write':'commit';
-  else cmd=d.os==='EcoRouter'?'configure terminal':'configure';
- }else{const pending=annotations(d).filter(o=>!st.candidate[o.key]);const missing=(st.stack.length&&pending.find(o=>o.key.startsWith(st.stack.join('|')+'|')))||pending[0];if(missing){
-   const path=missing.ctx,k=st.stack.findIndex((v,i)=>v!==path[i]);
-   if(k!==-1)cmd='exit';else if(st.stack.length<path.length){cmd=path[st.stack.length];ctx=st.stack}else{cmd=missing.name;ctx=path}
-  }else cmd=d.os==='ALT Linux'?d.checks[0]?.cmd:'end';
- }
- if((d.os==='ALT Linux'||st.mode==='exec')&&savedAll(d)&&!st.pending){const check=d.checks.find(c=>!st.seen[c.cmd]);if(!check)return '<p>Настройка и проверки устройства завершены.</p>';cmd=check.cmd}
- if(d.os==='ALT Linux'&&cmd?.startsWith('nmcli con up ')&&st.profileName)cmd='nmcli con up '+st.profileName;if(!cmd)return '<p>Проверь текущее состояние устройства.</p>';
- if(syntaxOnly){
-  const pattern=cmd.replace(/(?:\d+\.){3}\d+(?:\/\d+)?/g,x=>x.includes('/')?'<IP/префикс>':'<IP>').replace(/\b(?:ge\d+|e\d+|ens\d+|\d+\/\d+\/\d+)\b/g,'<порт>').replace(/\b\d+\b/g,'<число>').replace(/(^hostname(?:ctl set-hostname)? )\S+/,'$1<имя>');
-  return '<code>'+esc(pattern)+'</code>';
- }
- return docCard(d,cmd,ctx);
-}
-
-function toggleHint(){
- const s=stage(),box=$('taskHint'),trigger=$('hint');
- if(box.childElementCount){
-  box.replaceChildren();trigger.textContent='Подсказки';trigger.setAttribute('aria-expanded','false');return;
- }
- const m=moduleNow(),d=current();
- trigger.textContent='Скрыть подсказки';trigger.setAttribute('aria-expanded','true');
- const levels=['Направление','Теория','Синтаксис','Готовая команда','Полное решение'];
- function show(i){
-  if(store.view!=='practice')return;
-  s.helped=true;s.hints=Math.max(s.hints,i+1);save();
-  if(i===4){$('answer').click();return}
-  box.innerHTML='<div class="hintbox win"><div class="bar">Подсказки · '+(i+1)+' из 5</div><strong>'+levels[i]+' · '+esc(d.name)+'</strong><div id="nextHintText"></div></div>';
-  const content=$('nextHintText');content.dataset.level=i;
-  if(i===0)content.textContent=d.name+' · '+d.os+'. '+(portContext(d).context||'Сопоставь порты '+portsOf(m,d.name).map(p=>p[0]).join(', ')+' с соседями на схеме. Проверь режим CLI.');
-  if(i===1)content.textContent=[whyTopic[m.id],d.hint].filter(Boolean).join(' ')||m.desc;
-  if(i>=2)content.innerHTML=hintCard(d,i===2);
-  const next=button(box.firstChild,levels[i+1],()=>show(i+1));
-  next.id='nextHint';
-  box.closest('.taskColumn').scrollTop=0;
- }
- show(0);
-}
-
-function solution(d){const os=d.os,body=indentTree(d.tree);
+function solution(d,tree=teachingTree(moduleNow(),d)){const os=d.os,body=indentTree(tree);
  if(os==='ALT Linux')return body.join('\n');
  return [os==='Eltex vESR'?'configure':'configure terminal',...body,...(os==='Eltex vESR'?['end','commit','confirm']:['end','write'])].join('\n')}
-function practiceChecks(d){
- const checks=practiceDiagnostics(d);
- return checks.length?'<h3>Проверка после настройки соседей</h3><pre>'+esc(checks.join('\n'))+'</pre>':'';
-}
 function practiceDiagnostics(d){
  return [...new Set([...(d.os==='ALT Linux'?['nmcli con show --active',...(d.addr?['nmcli device show ens19','ping -c 4 '+d.gw]:[])]:[]),...d.checks.map(c=>c.cmd)])];
 }
@@ -1467,9 +1415,14 @@ function solverMap(el,m,expanded=false,labels=true){
   const id=port.closest('[data-node]').dataset.node;
   const p=port.dataset.port;
   const edge=model.edges.find(e=>(e.u===id||e.v===id)&&edgePorts(model,e,m)?.some(([name,label])=>name===id&&(p===label||m.source&&p.endsWith(' → '+label+'?'))));
-  if(edge)port.onclick=event=>{event.stopPropagation();selectConnection(el,model,edge,m,expanded)};
+  if(edge)port.onclick=event=>{
+    event.stopPropagation();
+    if(!expanded&&coachingAllowed()&&id!==current().name&&m.devices.some(d=>d.name===id))pickDevice(id);
+    selectConnection(el,model,edge,m,expanded);
+  };
  }
  updateMapSelection(el);if(expanded)paintPacket(el,$('mapReadout'));
+ mapControls(el,expanded?$('zoomBar'):el.closest('.mapPanel').querySelector('.mapActions'));
 }
 function updateMapSelection(el){
  if(!el)return;
@@ -1720,7 +1673,7 @@ function comparison(id){
  qos:['Вход или выход WAN?','При передаче с PC-1 к серверу пакет выходит из WAN-порта R1. Ответ сервера входит в тот же порт. Выбор направления зависит от того, кто отправляет тестовый поток.'],
  classes:['ACL, class-map и service-policy','ACL отбирает пакеты. Имя ACL используется в описании класса, класс входит в политику, а имя политики указывается при привязке к порту. Счётчик остаётся пустым, если поток идёт через другой порт.'],
  mix:['Служебное соседство и клиентский транзит','Hello и BFD приходят самому маршрутизатору. Для них проверь TRANSIT → self. Пакету клиента в удалённую LAN нужна межзонная политика транзита.']
- };const [title,body]=pairs[id];return '<details class="compare"><summary>Почему в другой теме иначе?</summary><b>'+esc(title)+'</b><p>'+esc(body)+'</p></details>';
+ };if(!pairs[id])return '';const [title,body]=pairs[id];return '<details class="compare"><summary>Почему в другой теме иначе?</summary><b>'+esc(title)+'</b><p>'+esc(body)+'</p></details>';
 }
 function addressTask(m){
  const rows=m.rows.flatMap(([label,port,val])=>{
@@ -1774,7 +1727,7 @@ function examReport(m){
 function repeatExamBlock(m){
  const e=store.exam,s=structuredClone(stage(m));if(!store.practiceBackup)store.practiceBackup=store.practice;
  store.practice={...fresh(),seed:e.seed,layout:e.layout,sel:m.id,cases:{[m.id]:e.cases?.[m.id]||0},stages:{[m.stageKey||m.id]:s}};
- store.view='practice';save();render();
+ store.practiceMode='topics';store.view='practice';save();render();
 }
 function revisionCase(id){
  const logs=[...(store.practice.faults||[]),...(store.exam?.faults||[])].filter(f=>f.topic===id);
@@ -1802,7 +1755,7 @@ function recordFault(d,raw,message){
 function replay(f){
  if(!store.practiceBackup)store.practiceBackup=store.practice;
  store.practice={...fresh(),seed:f.seed,layout:f.layout,sel:f.topic,deep:{[f.topic]:!!f.deep},cases:{[f.topic]:f.which},stages:{}};
- store.view='practice';const m=moduleNow();store.practice.stages[m.stageKey||m.id]=JSON.parse(JSON.stringify(f.snapshot));stage().device=f.device;devstate(current()).draft=f.raw;stage().note=f.message;save();render(true);
+ store.practiceMode='topics';store.view='practice';const m=moduleNow();store.practice.stages[m.stageKey||m.id]=JSON.parse(JSON.stringify(f.snapshot));stage().device=f.device;devstate(current()).draft=f.raw;stage().note=f.message;save();render(true);
 }
 function mistakes(list){
  const entries=[...(list||[])].reverse();dial('Повторить мои ошибки',entries.length?entries.map((f,i)=>'<button class="choice" data-fault="'+i+'"><strong>'+esc(titles[f.topic]+' · '+f.device)+'</strong><br><code>'+esc(f.raw)+'</code><br>'+esc(f.message)+'</button>').join(''):'<p>Пока нет записанных ошибок.</p>',[['Закрыть']]);
@@ -1850,8 +1803,11 @@ function button(parent,label,fn){
  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=fn;parent.append(b);return b
 }
 function runAgain(e){
- const seed=newSeed();
- store.exam={...fresh(),ticket:e.ticket,unified:true,edition:'course',cases:examCases(e.ticket,'course'),seed,end:Date.now()+4800000,finished:false};store.view='exam';save();render();
+ // Старое сохранение можно разобрать, повторная попытка уже на общей схеме.
+ store.exam=null;
+ store.ticket=Number(e.ticket)||1;
+ store.krChoice=1+((Number(store.krChoice)||1)+Math.floor(Math.random()*4095))%4096;
+ navigate('exam');
 }
 function reviewExam(){
  const e=store.exam,res=allResult(),box=document.createElement('section');box.className='panel pad review';
@@ -1897,7 +1853,7 @@ function drawLabs(){
   const text=document.createElement('textarea');text.rows=2;text.placeholder='Введи строку этого блока и нажми Enter';text.value=s.draft;text.spellcheck=false;text.setAttribute('aria-label','Ввод команд блока');
   const status=document.createElement('p');status.setAttribute('role','status');
   const reset=document.createElement('button');reset.textContent='Повторить блок';reset.hidden=true;
-  const update=()=>{s.done=s.n===lines.length;summary.textContent='Отработать ввод · '+s.n+' / '+lines.length;reset.hidden=s.n!==lines.length;text.hidden=!reset.hidden};
+  const update=()=>{s.done=s.n===lines.length;summary.textContent='Отработать ввод · '+s.n+' / '+lines.length;reset.hidden=s.n!==lines.length;text.hidden=!reset.hidden;box.refreshCoach?.();labProgress(no)};
   reset.onclick=()=>{s.n=0;s.draft='';text.value='';status.textContent='';update();save()};
   text.oninput=()=>{s.draft=text.value;save()};
   text.onkeydown=e=>{
@@ -1914,13 +1870,16 @@ function drawLabs(){
  studyLab(no,article,article.className);
 }
 let packetTrace=null,packetSerial=0;
-function packetRecord(nodes,ok,reason,ip=''){
- packetTrace={nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),stage:stage(),device:current().name};pingTalk(packetTrace,ip);
+function packetRecord(nodes,ok,reason,ip='',extra={}){
+ const exam=krTimed()||store.view==='exam';
+ if(!ok&&exam){reason='Нет ответа';nodes=nodes.slice(0,1);extra={}}
+
+ packetTrace={...extra,exam,nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),stage:stage(),device:current().name};pingTalk(packetTrace,ip);
 }
 function freePingTrace(origin,ip){
  const all=freeModule().devices.flatMap(d=>freeAddresses(d).map(a=>({...a,d})));
  const target=all.find(p=>p.ip.split('/')[0]===ip),nodes=[origin.name];
- let firstIP='',reason='';
+ let firstIP='',reason='',nextHop=false;
  function travel(from,dest){
   const visited=new Set();let device=from;
   while(!visited.has(device.name)){
@@ -1933,7 +1892,7 @@ function freePingTrace(origin,ip){
    const hop=direct?dest:device.os==='ALT Linux'?devstate(device).pcOptions?.gw4:routes[0]?.[2];
    if(!hop){reason='Нет маршрута до '+dest;return false}
    const neighbor=all.find(a=>a.ip.split('/')[0]===hop&&local.some(p=>inSubnet(hop,p.ip)&&inSubnet(p.ip.split('/')[0],a.ip)&&sharedLine(device.name,p.port,a.d.name,a.port)));
-   if(!neighbor){reason='Следующий узел '+hop+' недоступен на этом линке';return false}
+   if(!neighbor){nextHop=!direct;reason='Следующий узел '+hop+' недоступен на этом линке';return false}
    const port=local.find(p=>sharedLine(device.name,p.port,neighbor.d.name,neighbor.port)&&inSubnet(hop,p.ip));
    if(!firstIP)firstIP=port.ip.split('/')[0];
    const segment=freeLinksFor(device).find(([p])=>p===port.port)?.[1];
@@ -1944,7 +1903,7 @@ function freePingTrace(origin,ip){
  }
  let ok=travel(origin,ip);
  if(ok&&firstIP&&target){ok=travel(target.d,firstIP);if(!ok)reason='Обратный путь · '+reason}
- packetRecord(nodes,ok,reason,ip);return ok;
+ packetRecord(nodes,ok,reason,ip,{nextHop,destination:target?.d.name});return ok;
 }
 function lessonPing(m,d,ip,ok,reason=''){
  const nodes=[d.name],name=m.rows.find(r=>r[2].split('/')[0]===ip)?.[0].split(' ·')[0];
@@ -1956,13 +1915,13 @@ function lessonPing(m,d,ip,ok,reason=''){
    if(seen.has(u))continue;seen.add(u);
    for(const [a,b] of graph.edges){const left=graph.nodes[a][0],right=graph.nodes[b][0];if(left===u||right===u)queue.push([...path,left===u?right:left])}
   }
- }else if(!ok&&d.addr&&devstate(d).active&&name)nodes.push(name);
- packetRecord(nodes,ok,reason||'Двусторонняя доступность не подтверждена',ip);
+ }
+ packetRecord(nodes,ok,reason||'Двусторонняя доступность не подтверждена',ip,{destination:ok?name:null});
 }
 function paintPacket(map=$('map'),note=$('pingNote')){
  const t=packetTrace;
  if(!map||!note)return;
- if(!t||t.module!==moduleNow()||t.stage!==stage()||t.view!==store.view||t.device!==current().name){window.setWinterSignal?.(false,false);note.textContent='';map.parentElement.querySelector('[data-ping-dialogue]')?.remove();map.querySelectorAll('.pingGood,.pingBad').forEach(p=>p.classList.remove('pingGood','pingBad'));map.querySelector('.echoDot')?.remove();map.querySelector('.echoStop')?.classList.remove('echoStop');delete map.dataset.packet;return}
+ if(!t||t.module!==moduleNow()||t.stage!==stage()||t.view!==store.view||t.device!==current().name){window.setWinterSignal?.(false,false);note.textContent='';speakOnMap(map,null);map.querySelectorAll('.pingGood,.pingBad').forEach(p=>p.classList.remove('pingGood','pingBad'));map.querySelector('.echoDot')?.remove();map.querySelector('.echoStop')?.classList.remove('echoStop');delete map.dataset.packet;return}
  window.setWinterSignal?.(t.ok,!t.ok);
  if(map.dataset.packet===String(t.serial)&&map.querySelector('[data-packet-marker]'))return;
  map.querySelectorAll('.pingGood,.pingBad,.echoStop').forEach(n=>n.classList.remove('pingGood','pingBad','echoStop'));map.querySelector('[data-packet-marker]')?.remove();
@@ -1980,7 +1939,8 @@ function paintPacket(map=$('map'),note=$('pingNote')){
  const start=t.started;
  function frame(now){
   if(!dot.isConnected)return;
-  const time=(now-start)/650,i=Math.floor(time);
+  // Метка кадра может предшествовать ping, отправленному в том же кадре.
+  const time=Math.max(0,now-start)/650,i=Math.floor(time);
   if(i>=hops.length){end();return}
   const [path,reverse]=hops[i],f=time-i,p=path.getPointAtLength(lengths[i]*(reverse?1-f:f));
   path.classList.add('pingGood');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);requestAnimationFrame(frame);
@@ -2056,7 +2016,7 @@ function refreshConsole({switchDevice=false,caret=null,focus=false}={}){
   }
   if(!st.log.length){
    const ready=document.createElement('div');ready.className='termReady';
-   ready.textContent=d.os==='ALT Linux'?'Сессия root.':d.os==='Eltex vESR'?'Вход в настройки: configure':'Вход в настройки: configure terminal';
+   ready.textContent=(store.view==='exam'||krTimed())?'Сеанс открыт.':d.os==='ALT Linux'?'Сессия root.':d.os==='Eltex vESR'?'Вход в настройки: configure':'Вход в настройки: configure terminal';
    screen.replaceChildren(ready);
   }
   if(switchDevice||follow)screen.scrollTop=screen.scrollHeight;
@@ -2289,7 +2249,6 @@ function introHelp(){
 }
 function updateMenu(active){
  const practice=store.view==='practice',exam=store.view==='exam',show=!unifiedMode()&&(practice||(exam&&store.exam&&!store.exam.finished));
- for(const [id,on] of [['practiceNav',practice],['examNav',exam],['freeNav',!practice&&!exam]])$(id).classList.toggle('on',on);
  document.querySelector('.layout').classList.toggle('noSidebar',!show);
  $('sideTitle').textContent=practice?'Темы КР № 1':show?'Билет № '+store.exam.ticket:'';
  const ids=show?course():[],currentBank=show?bank():{};
@@ -2319,7 +2278,7 @@ function workspaceTools(m){
 }
 function taskPanel(m){
  const practice=store.view==='practice',lab=m.lab||courseLab[m.id];
- const goals=m.devices.map(d=>{
+ const goals=practice?[]:m.devices.map(d=>{
   const steps=d.goal.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z])/).filter(Boolean);
   return '<div data-goal="'+esc(d.name)+'"><h3>'+esc(d.name)+'</h3><ol>'+steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></div>';
  });
@@ -2327,15 +2286,15 @@ function taskPanel(m){
  return '<section class="panel pad taskBrief"><h2>Задание</h2><p>'+esc(m.desc)+'</p>'+
  (practice&&lab?'<p class="small muted">По материалам ЛР '+lab+'</p>':'')+
  '<details><summary>Исходное состояние</summary><div class="base">'+esc(m.base)+(m.inspect?'<p>'+esc(m.inspect)+'</p>':'')+'</div></details>'+
- '<div id="deviceGoals">'+goals.join('')+'</div>'+
- (practice?'<details><summary>Почему так?</summary><p>'+esc(whyTopic[m.id])+'</p></details><div class="taskHelp"><button type="button" class="secondary" id="hint" aria-controls="taskHint" aria-expanded="false">Подсказка</button><button type="button" class="secondary" id="answer">Разобрать команды</button></div><div id="taskHint"></div>':'')+
+ (practice?'':'<div id="deviceGoals">'+goals.join('')+'</div>')+
+ (practice?'<details><summary>Почему так?</summary><p>'+esc(whyTopic[m.id])+'</p></details><div class="taskHelp"><button type="button" class="secondary" id="hint" aria-controls="taskHint" aria-expanded="false">Подсказка</button></div>':'')+
  '</section>';
 }
 function highlightDevice(m,d){
  const goals=$('deviceGoals');
  if(goals)goals.querySelectorAll('[data-goal]').forEach(el=>{el.hidden=el.dataset.goal!==d.name});
  const table=$('workspaceAddresses');
- if(table)table.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('currentRow',tr.cells[0].textContent.split(' ·')[0]===d.name));
+ if(table&&!m.source)table.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('currentRow',tr.cells[0].textContent.split(' ·')[0]===d.name));
 }
 function checkMarkup(m,d){
  const st=devstate(d),s=stage();
@@ -2351,7 +2310,7 @@ function refreshChecks(m,d){
  const html=checkMarkup(m,d);
  if(el.dataset.html===html)return;
  el.innerHTML=html;el.dataset.html=html;memoryButtons(m);
- el.querySelectorAll('[data-event]').forEach(btn=>btn.onclick=()=>{const t=m.tasks.find(t=>t.id===btn.dataset.event);if(timedOut()||!taskReady(t,m))return;(stage().events||={})[t.id]=true;line(devstate(current()),t.action+' · выполнено');save();refreshWorkspace()});
+ el.querySelectorAll('[data-event]').forEach(btn=>btn.onclick=()=>{const t=m.tasks.find(t=>t.id===btn.dataset.event);if(timedOut()||!taskReady(t,m))return;(stage().events||={})[t.id]=true;line(devstate(current()),t.action+' · выполнено');networkNote('check',t.action);save();refreshWorkspace()});
  el.querySelectorAll('[data-check]').forEach(btn=>btn.onclick=()=>scrollAction(()=>{
   if(timedOut())return;
   const target=current();
@@ -2363,8 +2322,9 @@ function refreshChecks(m,d){
   if(m.id==='fw'){
    const success=s.trace.includes('SRV ответил'),snat=s.trace.includes('SNAT не сработал');
    const nodes=success?['PC-1','R1','SRV','R1','PC-1']:snat?['PC-1','R1','SRV']:s.trace.startsWith('Нет сквозного')?['PC-1']:['PC-1','R1'];
-   packetRecord(nodes,success,store.view==='exam'?'Нет ответа':s.trace.split('× ').at(-1));
+   packetRecord(nodes,success,store.view==='exam'?'Нет ответа':s.trace.split('× ').at(-1),'SRV',{destination:'SRV'});
   }
+  networkNote(/× |Нет сквозного/.test(s.trace)?'failed':'check',m.act,'check');
   line(devstate(current()),s.trace||'Действие выполнено: '+m.act);
   save();refreshWorkspace();
  });
@@ -2372,9 +2332,8 @@ function refreshChecks(m,d){
 function refreshWorkspace(options={}){
  const m=moduleNow(),d=current();
  refreshConsole(options);highlightDevice(m,d);
- if(m.source)document.querySelector('.taskColumn .hintbox')?.refreshHint?.();
+ document.querySelector('.taskColumn')?.refreshCoach?.();
  const notices=configConflicts(d);$('configNotices').innerHTML=notices.map(text=>'<p class="cfgWarn">'+esc(text)+'</p>').join('');
- const hint=$('nextHintText');if(hint&&Number(hint.dataset.level)>=2)hint.innerHTML=hintCard(d,hint.dataset.level==='2');
  if(m.free){const signature=m.devices.map(dev=>JSON.stringify([devstate(dev).active,devstate(dev).pcOptions,devstate(dev).running])).join('|');if($('map').dataset.cfg!==signature){solverMap($('map'),m,false,true);$('map').dataset.cfg=signature}}
  if(!m.free){
   refreshChecks(m,d);
@@ -2382,7 +2341,7 @@ function refreshWorkspace(options={}){
  }
  updateMapSelection($('map'));paintPacket();
  if(m.free&&!m.source)refreshFreePorts();
- refreshParameters(m);
+ refreshParameters(m);refreshStudy(m);reportCompletion(m);
  const info=$('portFocus'),st=devstate(d);
  if(info&&st.stack.length){
   const prefix=st.stack[0]+'|',cfg=st.candidate;
@@ -2397,9 +2356,7 @@ function pickDevice(name){
  if(!moduleNow().devices.some(d=>d.name===name))return;
  if($('commandLine'))devstate(old).cursor=$('commandLine').selectionStart;
  document.querySelectorAll('#workspaceAddresses .portPeer').forEach(row=>row.classList.remove('portPeer'));
- if(store.view==='source'&&document.querySelector('.taskColumn .hintbox:not([hidden])'))document.querySelector('.workspaceHeader .hintLauncher')?.click();
- s.device=name;s.hint='';s.hints=0;s.note='';
- if($('taskHint')?.childElementCount)toggleHint();
+ s.device=name;if(old.name!==name)networkNote('device',name);s.hint='';s.hints=0;s.note='';
  if($('tabChoices'))$('tabChoices').replaceChildren();
  save();scrollAction(()=>refreshWorkspace({switchDevice:true,focus:true}));
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('terminalHead').animate?.([{opacity:.55},{opacity:1}],{duration:180});
@@ -2407,17 +2364,14 @@ function pickDevice(name){
 function viewExamLobby(){
  updateMenu(null);
  const t=store.ticket=Number(store.ticket)||1;
- $('main').innerHTML='<div class="hero"><h1>Пробная КР № 1</h1><p>Выбери билет. На работу отводится 80 минут. Сначала адресация и шлюзы, затем протоколы, проверки и отказоустойчивость.</p></div>'+ 
+ $('main').innerHTML='<div class="hero"><h1>Пробная КР № 1</h1><p>Одна физическая схема для всех вариантов. Выбери вариант и учебный набор. Стандартное время — 80 минут.</p></div>'+
  '<div class="ticketgrid">'+Object.entries(VARIANTS).map(([k,arr])=>'<button class="ticket '+(+k===t?'on':'')+'" data-ticket="'+k+'"><strong>Вариант '+k+'</strong><span>'+arr.slice(1).map(x=>esc(titles[x])).join(' · ')+'</span></button>').join('')+'</div>'+
- '<section class="examBrief panel pad"><h2>Вариант '+t+'</h2><p class="variantPlan">'+esc(variantPlans[t]||'Каждая тема идёт отдельным этапом. Сверяй адреса, шлюз, протокол и итоговую проверку.')+'</p><ol>'+VARIANTS[t].map(topic=>{
- const c={title:makeBank(0)[topic].desc};
- return '<li><strong>'+esc(titles[topic])+'</strong>'+(labForTopic[topic]?' <small>ЛР '+labForTopic[topic]+'</small>':'')+' · '+esc(c.title)+'</li>';
- }).join('')+'</ol><div class="actions"><button id="start" class="primary">Начать вариант '+t+'</button></div></section>';
+ '<section class="examBrief panel pad"><div id="krSetup"></div><div class="actions"><button id="start" class="primary">Начать вариант '+t+'</button></div></section>';
  $('main').querySelectorAll('[data-ticket]').forEach(x=>x.onclick=()=>scrollAction(()=>{store.ticket=+x.dataset.ticket;save();render()}));
- $('start').onclick=()=>{
-  store.exam={...fresh(),ticket:store.ticket,unified:true,edition:'course',cases:examCases(store.ticket,'course'),seed:newSeed(),end:Date.now()+80*60000,finished:false};
-  save();render();
- };
+ const picker=krPicker($('krSetup'),t);
+ $('krSetup').before($('start').parentElement);
+ $('start').onclick=()=>picker.start(8);
+ if(store.krExam?.finished)button($('start').parentElement,'Итоги последней попытки',krOpenResult);
 }
 function result(){
  if(store.exam?.unified){
@@ -2440,11 +2394,6 @@ function bindWorkspace(m){
  refreshWorkspace({switchDevice:true});
  $('mapOpen').onclick=()=>openSolverMap(m);
  if($('labMap'))$('labMap').onclick=()=>referencePage(m.lab||courseLab[m.id]||13);
- if($('hint'))$('hint').onclick=()=>scrollAction(toggleHint);
- if($('answer'))$('answer').onclick=()=>{
-  const d=current();stage().helped=true;(stage().answersViewed||={})[d.name]=true;save();
-  dial('Команды · '+d.name,'<p>'+esc(d.hint)+'</p><h3>Настройка · '+esc(d.os)+'</h3><pre class="cmdSolution">'+esc(solution(d))+'</pre>'+practiceChecks(d)+'<details><summary>Что делает каждая строка</summary>'+breakdown(d)+'</details>',[['Закрыть']]);
- };
  $('consoleSize').onclick=()=>{
   const term=document.querySelector('.terminal');
   const flag=term.classList.toggle('consoleLarge');
@@ -2482,20 +2431,28 @@ function bindWorkspace(m){
   ]);
  };
  if($('finish'))$('finish').onclick=()=>dial('Завершить попытку?','<p>Будет показан результат выполненных заданий.</p>',[['Продолжить'],['Завершить',()=>{finishExam(false)}]]);
- if($('resetFree'))$('resetFree').onclick=()=>dial('Очистить свободный стенд?','<p>Конфигурации устройств и их истории команд будут сброшены.</p>',[['Отмена'],['Очистить',()=>scrollAction(()=>{if(m.source)krReset();else store.free={...fresh(),sel:'free'};save();render()})]]);
+ if($('resetFree'))$('resetFree').onclick=()=>dial(m.source?'Начать тренировку заново?':'Очистить свободный стенд?',
+  m.source?'<p>Будут сброшены команды, настройки устройств, расчёты и привязка портов текущего набора КР. Результаты экзамена сохранятся.</p>':'<p>Конфигурации устройств и их истории команд будут сброшены.</p>',
+  [['Отмена'],['Очистить',()=>scrollAction(()=>{if(m.source)krReset();else store.free={...fresh(),sel:'free'};save();render()})]]);
 }
 function render(focus=false){
  if(!showSection(store.view))return;
+ if(store.view==='real'){
+  updateMenu(null);
+  $('main').innerHTML='<section class="hero"><h1>Подготовка к КР № 1</h1><p>Выбери вариант и этап. Расчёты и настройки хранятся отдельно для каждого набора.</p></section><section class="panel pad examBrief prepPage"><div id="krSetup"></div><div id="krLessons" class="krLessons"></div></section>';
+  return krPrep(false,true);
+ }
  if(store.view==='source'&&krSlot().finished)return krResults();
  if(store.view==='labs'){for(const id of ['freeNav','examNav','practiceNav'])$(id).classList.remove('on');return drawLabs()}
- if(store.view==='exam'&&!store.exam){viewExamLobby();return examToolbar()}
+ if(store.view==='exam'&&!store.exam)return viewExamLobby()
  if(store.view==='exam'&&store.exam.finished){result();return examToolbar()}
  const m=moduleNow(),d=current();
  updateMenu(m.id);
  const map='<section class="panel mapPanel"><div class="mapHead"><h2>Топология</h2><div class="mapActions"><button type="button" id="mapOpen">Открыть схему</button>'+
  (store.view==='practice'?'<button type="button" id="labMap">Схемы из ЛР</button>':'')+
  '</div></div><div class="atlasScroll" id="map"></div><p id="pingNote" aria-live="polite"></p><div id="portFocus" hidden></div></section>';
- const addr='<details class="panel pad taskBrief" id="workspaceAddresses"><summary>Адреса и интерфейсы</summary>'+parameterTable(m)+'</details>';
+ const addr=m.source?'<section class="panel pad taskBrief" id="workspaceAddresses"><div class="paperTabs"></div>'+krOriginal(m.source)+'</section>':
+  '<details class="panel pad taskBrief" id="workspaceAddresses"><summary>Адреса и интерфейсы</summary>'+parameterTable(m)+'</details>';
  $('main').innerHTML='<header class="workspaceHeader"><div><p class="crumb">'+
  (m.free?'':store.view==='exam'?'Пробная КР № 1 · Вариант '+store.exam.ticket:'Тренировка · КР № 1')+'</p>'+
  '<h1>'+esc(m.title)+'</h1></div><div class="actions">'+
@@ -2505,12 +2462,10 @@ function render(focus=false){
  (m.free?'<p class="small muted">Выбери устройство на схеме. Конфигурации сохраняются отдельно от тренировки.</p>'+map+addr:
  taskPanel(m)+map+addr+'<section class="panel pad checkPanel"><h2>Проверки</h2><div id="checkContent"></div></section>')+
  '</div></div>';
- if(store.view==='practice'){
-  const tabs=document.createElement('nav');tabs.className='practiceModes';tabs.innerHTML='<button data-mode="topics">По темам</button><button data-mode="full">Полная тренировка</button>';
-  if(m.unified)tabs.innerHTML+='<label>Билет <select id="fullTicket">'+[...Object.keys(VARIANTS),'all'].map(k=>'<option value="'+k+'" '+(k===String(slot().ticket||10)?'selected':'')+'>'+(k==='all'?'Все темы':k)+'</option>').join('')+'</select></label>';
-  $('main').prepend(tabs);tabs.querySelectorAll('button').forEach(btn=>{btn.setAttribute('aria-pressed',String((store.practiceMode||'topics')===btn.dataset.mode));btn.onclick=()=>{store.practiceMode=btn.dataset.mode;save();render()}});
-  button(tabs,'Подготовка к контрольной работе №1',krPrep);
-  if($('fullTicket'))$('fullTicket').onchange=e=>{slot().ticket=e.target.value==='all'?'all':+e.target.value;save();render()};
+ if(store.view==='practice'&&m.unified){
+  const tabs=document.querySelector('.workspaceHeader .actions');
+  tabs.insertAdjacentHTML('afterbegin','<label>Набор тем <select id="fullTicket">'+[...Object.keys(VARIANTS),'all'].map(k=>'<option value="'+k+'" '+(k===String(slot().ticket||10)?'selected':'')+'>'+(k==='all'?'Все темы':k)+'</option>').join('')+'</select></label>');
+  $('fullTicket').onchange=e=>{slot().ticket=e.target.value==='all'?'all':+e.target.value;save();render()};
  }
  bindWorkspace(m);
  if(focus)$('commandLine').focus({preventScroll:true});
@@ -2620,7 +2575,7 @@ function taskReady(task,m){
 }
 function unifiedPanel(m){
  return '<section class="panel pad taskBrief"><h2>План варианта</h2><ol class="wholePlan">'+m.tasks.map(t=>'<li><details><summary>'+esc(t.title)+'</summary>'+(store.view==='exam'?[makeBank(0)[t.id].desc]:t.goals).map(g=>'<p>'+esc(g)+'</p>').join('')+'</details></li>').join('')+'</ol>'+
- (store.view==='practice'?'<div class="taskHelp"><button id="hint">Подсказка</button><button id="answer">Разобрать команды</button></div><div id="taskHint"></div>':'')+'</section>';
+ (store.view==='practice'?'<div class="taskHelp"><button id="hint">Подсказка</button></div>':'')+'</section>';
 }
 const freePlanGroups=[
  ['10.10.10.',24,['PC-1',10],['PC-CLIENT',11],['R1',1],['R2',2],'LAN'],
@@ -2677,7 +2632,7 @@ function portDetails(el,m){
   el.querySelector('[data-edge="'+CSS.escape(edgeKey(name,d.name))+'"]')?.classList.add('linked');
  }
  const list=annotations(d).filter(o=>!o.branch&&(o.ctx[0]===context||m.rows.some(([name,p])=>name.split(' ·')[0]===d.name&&match(p)&&p.includes(' → ')&&(o.ctx[0]==='interface '+p.split(' → ')[1]||o.ctx[0]==='port '+cleanPort(p)))));
- const rows=store.view==='exam'?[]:list.map(o=>'<li>'+ (st.candidate[o.key]?'✓ ':'○ ')+esc([...o.ctx.slice(1),o.name].join(' › '))+'</li>');
+ const rows=store.view==='practice'&&store.studyMode!=='solo'?list.map(o=>'<li>'+ (st.running[o.key]?'✓ ':'○ ')+esc(explanation(d,o.name,o.ctx))+'</li>'):[];
  return '<strong>'+esc(d.name+' · '+context)+'</strong><p>'+esc([m.free?freePorts(d).filter(match).map(p=>addrStatus(d.name,p)).join(', '):'',...links.map(p=>'Сосед '+p.join(' · '))].filter(Boolean).join(' · '))+'</p>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'');
 }
 function configConflicts(d){
@@ -2712,7 +2667,7 @@ function configConflicts(d){
 }
 
 function replaceSetting(st,x){
- const prefix=[...(store.view==='source'?['hostname ','local-address ','remote-address ','vrrp-group ','default-router ','network ','address-range ','dns-server ','group ','connect ip interface ','match protocol ','port ','mode ','sync-type ','track interface ']:[]),'security-zone ','description ','ip ospf area ','priority ','traffic-shape ','rate-limit ','ip ospf instance ','router-id ','action ','service-policy input ','service-policy output '].find(k=>x.startsWith(k));
+ const prefix=[...(store.view==='source'?['hostname ','local-address ','remote-address ','vrrp-group ','default-router ',...(st.stack[0]?.startsWith('ip dhcp-server pool ')?['network ']:[]),'address-range ','dns-server ','group ','connect ip interface ','match protocol ',...(st.stack.length?['port ']:[]),'mode ','sync-type ','track interface ']:[]),'security-zone ','description ','ip ospf area ','priority ','traffic-shape ','rate-limit ','ip ospf instance ','router-id ','action ','service-policy input ','service-policy output '].find(k=>x.startsWith(k));
  if(prefix)for(const k of Object.keys(st.candidate))if(k.startsWith(path(st.stack,prefix))&&k.split('|').length===st.stack.length+1&&!(prefix==='priority '&&k.includes('priority track ')!==x.startsWith('priority track ')))delete st.candidate[k];
  for(const pair of [['shutdown','no shutdown'],['ip firewall disable','no ip firewall disable']])if(pair.includes(x))delete st.candidate[path(st.stack,pair.find(y=>y!==x))];
 }
@@ -2740,7 +2695,7 @@ function packetWalk(m,origin,ip,record=true){
   }
  }
  if(m.source)addIspEndpoints(m,endpoints,ip);
- const nodes=[origin.name];let reason='',failedEdge=null,srcIP='';
+ const nodes=[origin.name];let reason='',failedEdge=null,srcIP='',nextHop=false;
  const neighborPort=(name,p)=>links.flatMap(([a,pa,b,pb])=>a===name&&cleanPort(pa)===p?[[b,cleanPort(pb)]]:b===name&&cleanPort(pb)===p?[[a,cleanPort(pa)]]:[])[0];
  function reachable(out,other){
   const far=neighborPort(out.d.name,out.port),next=neighborPort(other.d.name,other.port);
@@ -2757,6 +2712,11 @@ function packetWalk(m,origin,ip,record=true){
    if(!out){
     const routes=Object.keys(devstate(d).running).map(k=>k.match(/^ip route (\S+) (\S+)(?: bfd)?$/)).filter(r=>r&&cidrOK(r[1])&&ipOK(r[2])&&inSubnet(target,r[1])).sort((a,b)=>+b[1].split('/')[1]-a[1].split('/')[1]);
     hop=d.os==='ALT Linux'?devstate(d).pcOptions?.gw4:routes[0]?.[2];
+    if(m.source){
+     const path=krState(m);
+     if(d.name==='R2'&&inSubnet(target,m.source.rows[0][1])&&path.learned)hop=m.source.rows[3][3];
+     if(d.name==='R1'&&routes[0]?.[0].endsWith(' bfd')&&!path.staticBfd)hop=null;
+    }
     if(!hop&&['ospf','unified'].includes(m.id)){
      const task=m.tasks?.find(t=>t.id==='ospf');
      const ready=task?task.items.filter(i=>['R1','ECO'].includes(i.name)).every(i=>i.keys.filter(k=>/ospf|^port ge0/.test(k)).every(k=>activeCfg(devices.find(d=>d.name===i.name))[k])):ospfStatus(m).adj;
@@ -2767,6 +2727,7 @@ function packetWalk(m,origin,ip,record=true){
    if(!out){
     const down=Object.keys(devstate(d).running).find(k=>/^interface .*\|shutdown$/.test(k)&&Object.keys(devstate(d).running).some(a=>a.startsWith(k.split('|')[0]+'|ip address ')&&inSubnet(hop||target,a.split(' ').at(-1))));
     if(down){const port=down.split('|')[0].replace('interface gigabitethernet ','gi').replace('interface ','');const far=neighborPort(d.name,port);if(far)failedEdge=edgeKey(d.name,far[0]);reason=d.name+' · '+port+' выключен';return false}
+    if(d.os==='ALT Linux'&&here.length&&hop&&!here.some(p=>inSubnet(hop,p.cidr))){reason='Неверный шлюз · адрес вне подключённой сети';return false}
     reason=here.length?'Нет маршрута до '+target:'Нет активного IPv4-интерфейса на '+d.name;return false}
    if(!srcIP)srcIP=out.cidr.split('/')[0];
    const far=neighborPort(d.name,out.port);
@@ -2778,6 +2739,7 @@ function packetWalk(m,origin,ip,record=true){
       if(expected)failedEdge=edgeKey(far[0],expected);
      }else failedEdge=edgeKey(d.name,far[0]);
     }
+    nextHop=hop!==target;
     reason='Нет ответа от '+hop+' через '+d.name+' · '+out.port+'. Проверь адрес, состояние и привязку порта.';return false;
    }
    if(far&&far[0]!==next.d.name)nodes.push(far[0]);
@@ -2791,8 +2753,13 @@ function packetWalk(m,origin,ip,record=true){
   if(ip===m.source.dns)nodes.push('Интернет');
   if(origin.name!=='R2'){
    const k=krState(m);
-   if(!nodes.includes('R1')||!k.transit||!k.nat||!k.policy||!inSubnet(srcIP,m.source.rows[0][1])||!k.returnPath){
-    ok=false;reason='Проверь источник в LAN, межзонное разрешение ICMP, PAT на R1 и обратный маршрут к пулу на R2.';
+   if(!nodes.includes('R1')||!k.dns||!inSubnet(srcIP,m.source.rows[0][1])){
+    ok=false;reason='Нет ответа внешнего узла';
+    if(nodes.includes('R1')&&inSubnet(srcIP,m.source.rows[0][1])){
+      if(!k.icmp){reason='ICMP запрещён на выходе R1';nodes.splice(nodes.indexOf('R1')+1)}
+      else if(m.features.fw&&!k.nat)reason='PAT не настроен для сети LAN';
+      else if(!k.reverse)reason='Обратный путь · проверь маршрут к источнику на R2';
+    }
    }
   }
  }
@@ -2801,11 +2768,11 @@ function packetWalk(m,origin,ip,record=true){
   const network=Object.keys(activeCfg(target)).find(row=>row.startsWith(key))?.slice(key.length);
   const from=network&&inSubnet(srcIP,network)?'LAN':'WAN';
   if(!krState(m).selfIcmp(target.name,from)){
-   ok=false;reason=target.name+' · проверь разрешение ICMP из '+from+' к self.';
+   ok=false;reason=target.name+' · ICMP запрещён из '+from+' к self.';
   }
  }
  if(ok&&srcIP&&target){ok=walk(target,srcIP);if(!ok)reason='Обратный путь · '+reason}
- if(record){packetRecord(nodes,ok,reason,ip);packetTrace.failedEdge=failedEdge}return ok;
+ if(record){packetRecord(nodes,ok,reason,ip,{nextHop,destination:target?.name||nodes.at(-1),failedEdge})}return ok;
 }
 
 function applyTheme(){
@@ -2846,51 +2813,28 @@ function pickQuip(key){
  return bag.last=bag.list.pop();
 }
 const usualTitle=document.title;
-document.addEventListener('visibilitychange',()=>{
- const heading=document.querySelector('#main h1')?.textContent;
- document.title=document.hidden?pickQuip('title'):heading?heading+' · Сети':usualTitle;
-});
-let previousPing=null;
-function pingTalk(t,ip){
- const same=previousPing&&previousPing.module===t.module&&previousPing.view===t.view&&previousPing.ip===ip&&previousPing.device===t.device;
- const reason=t.reason||'';
- const key=t.ok?(same&&!previousPing.ok?'repair':'reply'):same&&!previousPing.ok&&previousPing.reason===reason?'repeat':/выключен|линк|кабел/i.test(reason)?'cable':/маршрут|шлюз/i.test(reason)?'route':/зон|отбро|фильтр/i.test(reason)?'wall':'fail';
- previousPing={...t,ip};t.speech=[pickQuip('ask'),pickQuip(key)];t.started=performance.now();
- const history=pingHistory(t);history.push({...t,ip});if(history.length>10)history.shift();
+function updateTitle(hidden=document.hidden){
+ const active=document.querySelector('#nav [aria-current="page"]')?.textContent.trim();
+ document.title=hidden?pickQuip('title'):!active||active==='Главная'?usualTitle:active+' · Сети';
 }
+document.addEventListener('visibilitychange',()=>updateTitle());
+function pingTalk(t,ip){linkDialogue(t,ip)}
 const pingHistories=new WeakMap();
 function pingHistory(trace){
- const session=stage();
+ const session=trace.stage;
  let histories=pingHistories.get(session);
  if(!histories){histories=new Map();pingHistories.set(session,histories)}
  if(!histories.has(trace.device))histories.set(trace.device,[]);
  return histories.get(trace.device);
 }
 function pingVoices(trace){
- const route=trace.nodes,start=route[0];
- const destination=trace.destination || (trace.ok&&route.length>1&&route.at(-1)===start
-  ?route[Math.floor(route.length/2)]:route.at(-1));
- return [[start,trace.speech[0]],[destination,trace.speech[1]]];
+ const origin=trace.nodes[0]||trace.device;
+ const peer=trace.ok&&trace.nodes.includes(trace.destination)?trace.destination:null;
+ const commentator=({wall:'МЭ',loop:'Пакет',ttl:'TTL',self:'Зеркало',cable:'Кот'})[trace.kind];
+ return trace.speech.map((line,i)=>[i%2?(commentator||peer||'Пакет'):origin,line]);
 }
 function speakOnMap(map,trace){
- let dialogue=map.parentElement.querySelector('[data-ping-dialogue]');
- if(!dialogue){
-  dialogue=document.createElement('section');
-  dialogue.className='pingDialogue';
-  dialogue.dataset.pingDialogue='';
-  dialogue.setAttribute('aria-label','Диалог устройств');
-  map.after(dialogue);
- }
- const history=pingHistory(trace);
- const voices=pingVoices(trace);
- dialogue.innerHTML='<div class="pingVoices">'+voices.map(([name,words])=>'<div class="pingVoice"><strong>'+esc(name)+'</strong><p>'+esc(words)+'</p></div>').join('')+'</div>';
- if(history.length>1){
-  const previous=document.createElement('details');
-  previous.innerHTML='<summary>Предыдущие пинги ('+(history.length-1)+')</summary>'+
-   history.slice(0,-1).reverse().map(item=>'<section><b>'+esc(item.ip||item.nodes.join(' → '))+'</b>'+
-   pingVoices(item).map(([name,words])=>'<p><strong>'+esc(name)+'</strong> · '+esc(words)+'</p>').join('')+'</section>').join('');
-  dialogue.append(previous);
- }
+ if(map.id==='map')renderPacket(map.closest('.workbench')?.querySelector('.packetTheatre'),trace);
 }
 function memoryResult(m){
  if(store.view!=='practice')return '';
@@ -2914,4 +2858,8 @@ Object.assign(quips,{
 });
 function winterMeme(cmd){const c=cmd.toLowerCase();return pickQuip(c.includes('ospf')?'ospf':c.includes('address')?'address':c.includes('vc-id')?'vc':c.includes('interface')?'port':'typo')}
 applyTheme();
-</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="kr-topology.js"></script><script src="stage2-ui.js?v=7"></script><script src="christmas.js"></script></body></html>
+</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=10"></script><script src="packet-theatre.js?v=10"></script><script src="kr-variants.js?v=10"></script><script src="kr-topology.js?v=10"></script><script src="kr-paper.js?v=10"></script><script src="study.js?v=10"></script><script src="workspace.js?v=10"></script><script src="coach.js?v=10"></script><script src="stage2-ui.js?v=10"></script><script src="christmas.js"></script>
+<script>
+const pendingMenu=document.getElementById('menuLoading');
+if(pendingMenu)pendingMenu.firstChild.textContent='Не удалось запустить меню. Проверь доступность файлов тренажёра. ';
+</script></body></html>

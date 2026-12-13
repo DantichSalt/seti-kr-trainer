@@ -3,6 +3,18 @@
 const assert=(ok,label)=>{if(!ok)throw Error(label)};
 try{
 let fails=[],n=0,devices=0,empty=[],diagnostic=0;store.view='practice';
+// The coach must reach diagnostics from a blank device without replaying a step.
+function follow(m,d,key){
+ const plan=commandPlan(m,d);
+ const history=[];
+ for(let i=0;i<plan.lines.length*2+4;i++){
+   const line=pendingCommand(plan);
+   if(!line||plan.checks.includes(line))return;
+   history.push(line);
+   assert(cmdRun(d,line),key+' '+d.name+' отклонено '+history.slice(-5));
+ }
+ throw Error(key+' '+d.name+' цикл '+history.slice(-5));
+}
 function check(m,key){
  for(const d of m.devices){
   stage().device=d.name;devices++;
@@ -14,10 +26,22 @@ function check(m,key){
     diagnostic++;
     assert(cmdRun(d,cmd),key+' '+d.name+' '+cmd);
   }
+  const pending=deviceSteps(m,d).filter(x=>!x.ok);
+  assert(!pending.length,'План '+key+' '+d.name+' '+JSON.stringify(pending.slice(0,2)));
   if(!savedAll(d,m))empty.push([key,d.name,annotations(d).filter(o=>!devstate(d).saved[o.key]).slice(0,2).map(o=>o.key)])
  }
 }
 for(const id in titles){for(let i=0;i<scenarioChoices(id).length;i++){store.practice={...fresh(),sel:id,cases:{[id]:i}};check(moduleNow(),id+i)}}
+for(const id in titles){
+  for(let i=0;i<scenarioChoices(id).length;i++){
+    store.practice={...fresh(),sel:id,cases:{[id]:i}};
+    const m=moduleNow();
+    for(const d of m.devices){
+      stage().device=d.name;follow(m,d,id+i);
+      assert(savedAll(d,m),id+i+' '+d.name+' пропущен шаг');
+    }
+  }
+}
 store.practiceMode='full';for(const ticket of [...Object.keys(VARIANTS),'all']){store.full={...fresh(),ticket};check(moduleNow(),'T'+ticket)}
 
 assert(!fails.length&&!empty.length,'Команды тренировки '+JSON.stringify([fails.slice(0,2),empty.slice(0,2)]));
@@ -72,17 +96,29 @@ const click=label=>{
   const btn=[...document.querySelectorAll('button')].find(v=>v.getClientRects().length&&v.textContent.trim()===label);
   assert(btn,'Нет кнопки '+label);btn.click();
 };
-navigate('practice');click('Подготовка к контрольной работе №1');click('8. Полная тренировка');
-pickDevice('PC1');click('Подсказки');
-for(let i=0;i<4;i++)document.querySelector('.taskColumn .hintbox button:last-of-type').click();
-assert(document.querySelector('.taskColumn .hintText').innerText.includes('hostnamectl'),'Полный разбор ПК');
-pickDevice('R1');assert(document.querySelector('.taskColumn .hintbox').hidden,'Смена устройства');
-click('Адресный план');
+navigate('practice');store.ticket=3;krPrep();
+document.querySelector('[aria-label="Архив варианта 3"]').value='20';
+click('Открыть архив варианта 3');
+assert(krSlot()===store.krTraining[20]&&krReport(moduleNow()).every(row=>row[1]==='✓'),'Архивные настройки');
+krPrep(true);click('8. Полная тренировка');
+pickDevice('PC1');click('Подсказка');click('Посмотреть команду');click('Полный список команд');
+assert(document.querySelector('.cmdSolution').textContent.includes('hostnamectl'),'Полный разбор ПК');
+$('dialog').close();
+pickDevice('R1');
+assert($('taskHint').open&&document.querySelector('.coachCmd[open] summary').textContent.startsWith('R1'),'Смена устройства');
+click('Полный список команд');click('Объяснить команды');
+assert(document.querySelector('.cmdcard')&&!document.querySelector('.commandPage').textContent.includes('hostnamectl'),'Команды R1');
+$('dialog').close();
+document.querySelector('.workspaceTools').open=true;click('Адресный план');
 const field=document.querySelector('[data-kr-answer]');
 field.value='черновик';field.dispatchEvent(new Event('input'));
 $('dialog').close();
-const cells=document.querySelector('#workspaceAddresses tbody tr').cells;
-assert(cells[3].textContent==='черновик'&&cells[4].textContent!=='черновик','Разделение расчётов и конфигурации');
+const paper=$('workspaceAddresses');
+assert(paper.querySelectorAll('th').length===6,'Исходные шесть столбцов');
+paper.querySelector('[data-sheet=draft]').click();
+assert(paper.querySelector('[data-draft=ip0]').value==='черновик','Мой расчёт');
+paper.querySelector('[data-sheet=live]').click();
+assert(!paper.textContent.includes('черновик'),'Фактические адреса');
 krPrep();click('9. Экзамен');
 assert(krTimed()&&!document.querySelector('.hintLauncher')&&!$('resetFree')&&!slot().calculations,'Экзамен без подсказок');
 assert(krReport(moduleNow()).every(row=>row[1]==='—'),'Изоляция экзамена');
@@ -95,7 +131,7 @@ for(const d of exam.devices){
 }
 assert(krReport(exam).every(row=>row[1]==='✓'),'Выполнение через терминалы');
 click('Сдать КР');click('Сдать');assert(store.krExam.finished&&$('main').innerText.includes('Работа сдана'),'Сдача');
-click('Новая попытка');click('9. Экзамен');slot().end=Date.now()-1;tick();
+click('Новая попытка');$('start').click();slot().end=Date.now()-1;tick();
 assert(store.krExam.finished&&$('main').innerText.includes('Время истекло'),'Таймер');
 return 'OK · '+n+' строк / '+devices+' устройств тренировки, '+commands+' команд КР · 21 набор, диагностика '+diagnostic;
 }catch(e){return String(e)+' '+e.stack}
