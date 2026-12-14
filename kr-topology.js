@@ -22,6 +22,7 @@ const photoNodes=[
   ['Интернет','external','DNS',3,2]
 ];
 function photoModule(){
+  if(store.krCourse===2)return sourceModel||=k2Module(k2Data(store.krSeed,store.krTicket));
   if(sourceModel)return sourceModel;
   const os={router:'Eltex vESR',eco:'EcoRouter',pc:'ALT Linux'};
   const devices=photoNodes.filter(([,type])=>os[type]).map(([name,type])=>
@@ -63,6 +64,7 @@ function photoModule(){
   return sourceModel;
 }
 function sourceAddress(name,port){
+  if(store.krCourse===2)return k2Actual(photoModule(),name,port);
   const m=photoModule();
   if(name==='ISP')return m.source.rows[8][3]+'/'+m.source.rows[8][1].split('/')[1];
   if(name==='Интернет')return m.source.dns;
@@ -70,6 +72,7 @@ function sourceAddress(name,port){
   return actualIP(m,name,port);
 }
 function photoMap(m){
+  if(m.kr2)return k2Map(m);
   const model=atlasModel(m,[m],false);
   model.photo=true;
   for(const node of model.nodes){
@@ -84,6 +87,7 @@ function photoMap(m){
   return model;
 }
 function sourceTable(m){
+  if(m.kr2)return k2Table(m.source,m);
   const state=krState(m);
   const data=m.rows.map(([name,port,val],i)=>{
     const d=m.devices.find(x=>x.name===name);
@@ -99,6 +103,7 @@ function sourceTable(m){
   return tableGrid(['Узел','Схема / порт','Настроено','Шлюз / next-hop','Сеть по факту'],data);
 }
 function sourcePanel(task,m){
+  if(m.kr2)return k2Panel(task,m);
   const paper=task.querySelector('.notepaper');
   const r=m.source.rows;
   paper.innerHTML=krPaper(m.source,m.ticket)+'<p class="small">Быстрый симулятор. Знак ? отмечает условные порты.'+
@@ -157,10 +162,12 @@ function addIspEndpoints(m,endpoints,ip){
 // Исходные адреса из личной таблицы используются только при выборе её профиля.
 function krTimed(){return store.view==='source'&&store.krMode==='exam'}
 function krTitle(){
+  if(store.krCourse===2)return 'КР №2 · вариант '+store.krTicket+' · учебный набор '+store.krSeed+(krTimed()?' · экзамен':'');
   return 'КР №1 · вариант '+(store.krTicket||3)+' · '+(store.krSeed?(store.krTicket?'учебный набор ':'архивный набор ')+store.krSeed:'таблица по фото')+(krTimed()?' · экзамен':'');
 }
 function krSlot(){
   if(krTimed())return store.krExam;
+  if(store.krCourse===2)return (store.k2sessions||={})[[store.krTicket,store.krSeed,store.krDrill||''].join('-')]||={...fresh(),sel:'source'};
   if(store.krTicket&&store.krSeed)return (store.krSessions||={})[store.krTicket+'-'+store.krSeed]||={...fresh(),sel:'source'};
   if(!store.krSeed)return store.source||={...fresh(),sel:'source'};
   return (store.krTraining||={})[store.krSeed]||={...fresh(),sel:'source'};
@@ -215,6 +222,7 @@ function krVrrp(m,main){
     'enable');
 }
 function krPlan(m,d){
+  if(m.kr2)return m.plans[d.name].tree;
   const f=m.features;
 
   const {rows:r,dns,pool,patDraft}=m.source,name=d.name;
@@ -270,6 +278,7 @@ function krSyntax(cmd){
   return cmd.replace(/(?:\d+\.){3}\d+(?:\/\d+)?/g,'<IPv4>').replace(/\b(?:ge\d+|e\d+|ens\d+|\d+\/\d+\/\d+)\b/g,'<порт>').replace(/\b\d+\b/g,'<число>').replace(/\b[A-Z][A-Z_\d]*\b/g,'<имя>');
 }
 function krDiagnostics(d){
+  if(store.krCourse===2)return [...photoModule().plans[d.name].checks];
   if(d.os==='ALT Linux')return ['nmcli device show ens19','ip route'];
   const f=moduleNow().features,eco=d.os==='EcoRouter';
   return ['show running-config','show ip route',
@@ -377,6 +386,7 @@ function krState(m,loss=false){
     dns:internet&&transit&&(!(f.vrrp||f.ha)||master==='R1')&&reverse&&icmp,lease:master!=='—'&&pool(master)};
 }
 function krLease(m){
+  if(m.kr2)return;
   const k=krState(m),st=k.st('PC1'),p=st.pcOptions;
   if(!st.active||p?.['ipv4.method']!=='auto')return;
   if(k.lease)Object.assign(p,{ip4:krIP(m,0),gw4:m.source.rows[0][3],'ipv4.dns':m.source.dns});
@@ -390,6 +400,7 @@ function showPcNetwork(st,x,msg){
   return false;
 }
 function krShow(m,d,x,msg){
+  if(m.kr2)return k2Show(m,d,x,msg);
   if(krServiceOutput(m,d,x,msg))return true;
   if(d.os==='EcoRouter'||d.os==='ALT Linux')return false;
   const k=krState(m),ok=v=>v?'Running':'Not ready';
@@ -404,6 +415,7 @@ function krSameConfig(a,b){
   return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>a[key]===b[key]);
 }
 function krReport(m){
+  if(m.kr2)return k2Report(m);
   const k=krState(m),r=m.source.rows,rows=[],f=m.features;
   const add=(name,ok,why)=>rows.push([name,ok?'✓':'—',ok?'Выполнено':why]);
   m.rows.slice(0,9).forEach(([name,p],i)=>add(name+' · '+p,k.addr[i],'Проверь активный IPv4, длину префикса и привязку порта.'));
@@ -436,16 +448,18 @@ function krReport(m){
   return rows;
 }
 
-function krStart(seed=1,timed=false,minutes=80,ticket=Number(store.ticket)||1){
+function krStart(seed=1,timed=false,minutes=80,ticket=Number(store.ticket)||1,course=1,drill=""){
   const active=store.krExam&&!store.krExam.finished;
-  if(active&&!timed)return dial('Идёт экзамен','Заверши текущую попытку перед тренировкой КР №1.',[['Продолжить',()=>krStart(1,true)]]);
+  if(active&&!timed)return dial('Идёт экзамен','Заверши текущую попытку перед тренировкой.',[['Продолжить',()=>krStart(1,true)]]);
   if(active){
-    ticket=store.krExam.ticket||3;seed=store.krExam.setId||0;
+    course=store.krExam.course||1;ticket=store.krExam.ticket||3;seed=store.krExam.setId||0;
   }
   if(!seed&&!sourceData)return krImport(()=>krStart(0,timed,minutes,ticket));
-  try{krData(seed,ticket)}catch(e){return dial('Таблица не загружена',esc(e.message),[['Закрыть']])}
-  store.krMode=timed?'exam':'practice';store.krSeed=seed;store.ticket=store.krTicket=ticket;
-  if(timed&&!active)store.krExam={...fresh(),sel:'source',ticket,setId:seed,end:Date.now()+minutes*60000};
+  try{course===2?k2Data(seed,ticket):krData(seed,ticket)}catch(e){return dial('Таблица не загружена',esc(e.message),[['Закрыть']])}
+  store.krMode=timed?'exam':'practice';store.krSeed=seed;store.krTicket=ticket;
+  store.krCourse=course;store.krDrill=timed?'':drill;
+  if(course===2)store.k2ticket=ticket;else store.ticket=ticket;
+  if(timed&&!active)store.krExam={...fresh(),sel:'source',ticket,course,setId:seed,end:Date.now()+minutes*60000};
   sourceModel=null;packetTrace=null;
   navigate('source');
 }
@@ -460,7 +474,7 @@ function krImport(after){
     $('dialog').close();after();
   };
 }
-function krPicker(host,ticket,prep=false){
+function krPicker(host,ticket,prep=false,second=false){
   const controls=document.createElement('div'),brief=document.createElement('div');
   controls.className='actions krSelect';brief.className='krBrief';
   host.append(controls,brief);
@@ -473,7 +487,7 @@ function krPicker(host,ticket,prep=false){
   const label=document.createElement('label');
   label.textContent='Учебный набор ';
   const number=document.createElement('input');number.type='number';number.min=1;number.max=4096;
-  number.value=store.krChoice||1;label.append(number);controls.append(label);
+  number.value=(second?store.k2Choice:store.krChoice)||1;label.append(number);controls.append(label);
   const generate=button(controls,'Другой набор',()=>{
     number.value=1+((Number(number.value)||1)+Math.floor(Math.random()*4095))%4096;
     imported=false;update();
@@ -485,7 +499,7 @@ function krPicker(host,ticket,prep=false){
     krImport(()=>{if(prep&&store.view!=='real')krPrep(true);else if(parent.isConnected){imported=true;update()}});
   });
   const minutes=document.createElement('select');minutes.setAttribute('aria-label','Длительность экзамена');
-  for(const n of [80,45,120])minutes.add(new Option(n+' мин'+(n===80?' · по заданию':' · тренировка'),n));
+  for(const n of (second?[180]:[80,45,120]))minutes.add(new Option(n+' мин'+(second||n===80?' · по заданию':' · тренировка'),n));
   const options=deskSection(controls,'Набор и параметры');
   const inside=document.createElement('div');inside.className='actions';
   inside.append(label,generate,original,minutes);options.append(inside);
@@ -499,26 +513,28 @@ function krPicker(host,ticket,prep=false){
   let imported=false;
   function update(){
     ticket=prep?+variants.value:ticket;
-    original.hidden=ticket!==3;
+    original.hidden=second||ticket!==3;
     original.textContent=imported?'Учебные адреса':sourceData?'Личная таблица':'Импорт KR3.json';
     number.disabled=imported;generate.disabled=imported;
     if(!imported&&!number.checkValidity()||!imported&&!number.value){
       brief.textContent='Введи целый номер от 1 до 4096.';return false;
     }
     const seed=imported?0:+number.value;
-    if(seed)store.krChoice=seed;
-    store.ticket=ticket;save();
-    const d=krData(seed,ticket);
+    if(second){store.k2Choice=seed;store.k2ticket=ticket}
+    else{if(seed)store.krChoice=seed;store.ticket=ticket}
+    save();
+    const d=second?k2Data(seed,ticket):krData(seed,ticket);
     options.querySelector('summary').textContent=(seed?'Набор № '+seed:'Личная таблица')+' · параметры';
     brief.innerHTML='<details><summary>Таблица адресации</summary>'+krOriginal(d)+'</details>'+krPaper(d,ticket);
     return true;
   }
+  if(second)button(inside,'Случайный вариант',()=>{variants.value=1+Math.floor(Math.random()*10);update()});
   variants.onchange=number.oninput=()=>{imported=false;update()};
   update();
   return {start(i){
     if(!update())return;
     $('dialog').close();
-    krStart(imported?0:+number.value,i===8,+minutes.value,ticket);
+    krStart(imported?0:+number.value,i===8,+minutes.value,ticket,second?2:1);
     if(i<7&&store.view==='source')krExercise(photoModule(),i);
   },original};
 }
@@ -528,10 +544,13 @@ function krPrep(importNow=false,inPage=false){
   if(!inPage)dial('Подготовка к контрольной работе №1','<div id="krSetup"></div><div id="krLessons" class="krLessons"></div>',[['Закрыть']]);
   if(exam?.finished&&!exam.logged)return button($('krLessons'),'Итоги экзамена',()=>{$('dialog').close();krOpenResult()});
   if(exam&&!exam.finished)return button($('krLessons'),'Продолжить экзамен',()=>{$('dialog').close();krStart(1,true)});
-  const picker=krPicker($('krSetup'),Number(store.ticket)||1,true);
+  const second=store.view==='real2';
+  const picker=krPicker($('krSetup'),Number(second?store.k2ticket:store.ticket)||1,true,second);
+  if(!second)button($('krSetup'),'Обычная КР № 1 · прежние варианты',()=>navigate('exam')).id='examNav';
+  if(exam?.finished&&(exam.course||1)===(second?2:1))button($('krSetup'),'Последний результат',krOpenResult);
   // Сохранения ранней версии использовали другой алгоритм генерации и личную таблицу.
   const legacy=Object.keys(store.krTraining||{}).filter(x=>Number.isInteger(+x)&&+x>0&&+x<=20);
-  if(legacy.length){
+  if(!second&&legacy.length){
     const select=document.createElement('select');
     select.setAttribute('aria-label','Архив варианта 3');
     for(const seed of legacy)select.add(new Option('Старый набор №'+seed,seed));
@@ -540,7 +559,7 @@ function krPrep(importNow=false,inPage=false){
     const open=()=>{
       if(!sourceData)return krImport(open);
       $('dialog').close();
-      store.krTicket=null;store.ticket=3;store.krSeed=+select.value;store.krMode='practice';
+      store.krCourse=1;store.krTicket=null;store.ticket=3;store.krSeed=+select.value;store.krMode='practice';
       sourceModel=null;packetTrace=null;navigate('source');
     };
     button(host,'Открыть архив варианта 3',open);
@@ -552,7 +571,7 @@ function krOpenResult(){
   const exam=store.krExam;
   if(!exam)return;
   if(!exam.result&&!exam.setId&&!sourceData)return krImport(krOpenResult);
-  store.krMode='exam';store.krTicket=exam.ticket||3;store.krSeed=exam.setId||0;
+  store.krCourse=exam.course||1;store.krDrill='';store.krMode='exam';store.krTicket=exam.ticket||3;store.krSeed=exam.setId||0;
   sourceModel=null;packetTrace=null;navigate('source');
 }
 function krTick(){
@@ -569,20 +588,21 @@ function krResults(){
   const rows=exam.result||=krReport(photoModule());
   const total=rows.filter(a=>a[1]==='✓').length;
   if(!exam.logged){
-    (store.examHistory||=[]).unshift({ticket:exam.ticket||3,setId:exam.setId||0,timeout:!!exam.timeout,result:total+' / '+rows.length});
+    (store.examHistory||=[]).unshift({course:exam.course||1,ticket:exam.ticket||3,setId:exam.setId||0,timeout:!!exam.timeout,result:total+' / '+rows.length});
     store.examCount=(store.examCount||0)+1;exam.logged=true;save();
   }
   $('main').innerHTML='<section class="win krResult"><div class="bar">Результат · '+(exam.timeout?'Время истекло':'Работа сдана')+
     ' · '+esc(krTitle())+' · '+total+' / '+rows.length+'</div><div class="actions"></div>'+krReportHtml(rows)+'</section>';
   const bar=$('main').querySelector('.actions');
-  button(bar,'Новая попытка',()=>navigate('exam')).id='repeat';
-  button(bar,'Разобрать в тренировке',()=>krStart(exam.setId||0,false,80,exam.ticket||3));
+  button(bar,'Новая попытка',()=>navigate(exam.course===2?'real2':'exam')).id='repeat';
+  button(bar,'Разобрать в тренировке',()=>krStart(exam.setId||0,false,80,exam.ticket||3,exam.course||1));
 }
 function krReportHtml(rows){
   return tableGrid(['Контроль модели','Итог','Что проверить'],rows)+
-    '<p>Учебная оценка. Выбор Master и состояние сервисов вычислены по конфигурациям. Передача реальных пакетов, перенос таблиц сессий и время сходимости не измеряются.</p>';
+    '<p>Учебная оценка. Соседства и состояние сервисов вычислены по конфигурациям. Передача реальных пакетов, перенос таблиц сессий и время сходимости не измеряются.</p>';
 }
 function krIntro(m,d){
+  if(m.kr2)return m.plans[d.name].groups.map(g=>g.title).join(' → ');
   const intros={
     PC1:'Адрес из строки PC1 — ожидаемая аренда. Сначала активируй автоматический профиль. Аренда появится после настройки DHCP и VIP.',
     'Srv-DMZ':'Сервер находится в общем LAN. Префикс возьми из первой строки таблицы, шлюзом служит VIP пары, DNS дан в условии.',
@@ -611,8 +631,8 @@ function krControls(task,m,bar){
     button(bar,'Сдать КР',()=>dial('Завершить попытку?','Проверка оценит текущую конфигурацию.',[['Продолжить'],['Сдать',()=>{slot().finished=true;save();render()}]])).id='finish';
     return;
   }
-  button(bar,'Подсказка',()=>{}).id='hint';
-  button(bar,'Варианты',()=>navigate('real'));
+  if(m.drill?.mode!=='solo')button(bar,'Подсказка',()=>{}).id='hint';
+  button(bar,'Варианты',()=>navigate(m.kr2?'real2':'real'));
   button(more,'Упражнения',()=>dial('Упражнения · '+krTitle(),'',[
     ...krSections.slice(0,7).map((name,i)=>[(i+1)+'. '+name,()=>krExercise(m,i)]),
     ['К стенду']
@@ -637,6 +657,7 @@ function krControls(task,m,bar){
 }
 const krSections=['Схема и порты','Чтение условия','Адресация','Конечные узлы','Маршрутизаторы','Технологии','Диагностика','Полная тренировка','Экзамен'];
 function krExercise(m,i){
+  if(m.kr2)return k2Exercise(m,i);
   const r=m.source.rows,draft=slot().calculations||={},exam=krTimed();
   const topics=[
     ['Найди общий сегмент PC1 и сервера, затем проследи обе линии через R2 к ISP. Условное обозначение e на схеме и физический ge в модели могут различаться.',

@@ -27,7 +27,7 @@
    bags.delete('title');
    for(let i=0;i<titleCount;i++){
      updateTitle(true);seen.add(document.title);updateTitle(false);
-     assert(document.title===usualTitle,'Возврат');
+     assert(document.title===portalTitle,'Возврат');
    }
    assert(seen.size===titleCount&&extraTitles.length>=150,'Повтор заголовков');
    const lines=Object.values(packetLines).flat();

@@ -9,10 +9,12 @@ let view = WKWebView(frame: NSRect(x:0,y:0,width:1366,height:768), configuration
 let root = URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
 let page = root.appendingPathComponent("Seti_KR_trainer.html")
 let commands = CommandLine.arguments.contains("--commands")
-let variants = CommandLine.arguments.contains("--variants")
+let kr2 = CommandLine.arguments.contains("--kr2")
+let variants = kr2 || CommandLine.arguments.contains("--variants")
+let portal = CommandLine.arguments.contains("--portal")
 let theatre = CommandLine.arguments.contains("--theatre")
 let desk = CommandLine.arguments.contains("--desk")
-let test = try String(contentsOf: root.appendingPathComponent(commands ? "tests/commands.js" : variants ? "tests/variants.js" : theatre ? "tests/theatre.js" : desk ? "tests/desk.js" : "tests/interface.js"), encoding:.utf8)
+let test = try String(contentsOf: root.appendingPathComponent(portal ? "tests/portal.js" : kr2 ? "tests/kr2.js" : commands ? "tests/commands.js" : variants ? "tests/variants.js" : theatre ? "tests/theatre.js" : desk ? "tests/desk.js" : "tests/interface.js"), encoding:.utf8)
 class Runner: NSObject, WKNavigationDelegate {
     func webView(_ webView:WKWebView, didFinish navigation:WKNavigation!) {
         func run(_ width:Int) {

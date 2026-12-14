@@ -94,6 +94,7 @@ function enhanceWorkspace(m){
     area.className='quickChecks';
   }
   studyPanel(task,m);
+  if(store.view==='practice')k2Practice(m);
   workspaceCoach(m,task,terminal);
   if($('devicePlan')){
     const control=button(menu,'',()=>{

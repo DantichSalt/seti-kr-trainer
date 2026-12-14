@@ -699,3 +699,12 @@ footer{color:#191919}
   .commandTools button{font-size:12px;padding:3px}
   .coachBody code,.commandPage pre{font-size:13px}
 }
+
+#auresult pre{font:13px/1.1 Menlo,monospace;white-space:pre;overflow:auto;background:transparent;color:inherit;padding:0;border:0}
+.side .button88{box-sizing:border-box;height:31px;line-height:11px;padding:2px 0;white-space:nowrap;letter-spacing:-.25px}
+.side .button88[data-ink="1"]{background:repeating-linear-gradient(#182245 0 2px,#243359 2px 4px);color:#aff}
+.side .button88[data-ink="2"]{background:#550e35;color:#fff4ab;border-style:double}
+.side .button88[data-ink="3"]{background:#171717;color:#95ff60;border-color:#aaa}
+.side .button88[data-ink="4"]{background:#ffe37b;color:#17132e;border-color:#9c2800}
+@media (prefers-reduced-motion:no-preference){.side .button88[data-ink="3"]{animation:light88 2.4s steps(2) infinite}}
+@keyframes light88{50%{border-color:#95ff60}}

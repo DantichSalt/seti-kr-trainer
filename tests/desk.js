@@ -19,7 +19,7 @@
   const key=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
   const send=cmd=>{$('commandLine').value=cmd;$('sendCmd').click()};
   try{
-    assert(all('#nav button').map(b=>b.textContent).join('|')==='Главная|Лабораторные|Контрольные|По темам|Полная тренировка|По реальной КР|Свободный стенд|Справочник|Личное дело','Разделы');
+    assert(all('#nav button').map(b=>b.textContent).join('|')==='Главная|Лабораторные|По темам|Полная тренировка|Подготовка к КР № 1|Подготовка к КР № 2|Свободный стенд|Справочник|Личное дело','Разделы');
     if(!mobile)assert(new Set(all('#nav button').map(b=>b.offsetTop)).size===1,'Перенос');
     const cover=()=>['site-title','site-subtitle','greeting','bulletin','nodeTop','banner1','banner2'].map(id=>$(id).textContent);
     const changed=old=>cover().every((text,i)=>text&&text!==old[i])&&$('nodeTop').textContent===$('nodeBottom').textContent;
@@ -147,7 +147,7 @@
       resetDesktop();assert(size()===normal,'Сброс');
     }
     assert(devstate(current()).saved['hostname R1']&&slot().calculations.ip0==='Мой расчёт','Сохранение данных '+JSON.stringify([current().name,slot().calculations,Object.keys(devstate(current()).saved).slice(0,4),$('screen').innerText.slice(-160)]));
-    $('examNav').click();q('[data-ticket="9"]').click();
+    $('realNav').click();$('examNav').click();q('[data-ticket="9"]').click();
     assert(rect('#start').top<innerHeight||mobile,'Скрытый старт');
     $('start').click();layout();
     assert(!q('.hintLauncher,#devicePlan,.originLink,.cmdcard')&&$('krClock')&&!q('.quickChecks'),'Экзамен');

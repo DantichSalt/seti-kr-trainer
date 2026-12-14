@@ -2,6 +2,7 @@
 
 // Оформление и интерактивные реплики исходного V5.
 const humor = window.SETI_HUMOR_BANK_V5;
+extendPortal(humor);
 function setupPortal() {
   const bank = humor;
   const put = (id, value) => $(id).textContent = value;
@@ -26,7 +27,11 @@ function setupPortal() {
   function refreshPortal(view,returning=false){
     if(!returning&&section===view)return;
     const first=!section;
+    if(section!==view)portalTitle=pickQuip('title');
     section=view;
+    const id=view==='exam'?'real':view;
+    const rare=Math.random()<.045;
+    put('sectionNote',rare?pick(editorial.rare,'rare'):pick(editorial.sections[id]||editorial.sections.home,'footer-'+id));
     put('site-title',pick(bank.names,'name',first));
     put('site-subtitle',pick(bank.subtitles,'subtitle',first));
     put('greeting',pick(bank.greetings,'greeting'));
@@ -36,11 +41,13 @@ function setupPortal() {
     put('nodeBottom',node);
     for(const id of ['banner1','banner2']){
       const [top,bottom]=pick(bank.banners,'banner');
+      $(id).dataset.ink=String((top.length+bottom.length)%5);
+      $(id).style.fontSize=Math.min(10,Math.floor(108/Math.max(top.length,bottom.length)))+'px';
       $(id).replaceChildren(document.createTextNode(top),document.createElement('br'),document.createTextNode(bottom));
     }
     if(view==='record')put('recordnote',pick(bank.recordNotes,'record'));
     if(view==='labs')$('labnote').dataset.lab='';
-    if(view==='exam'||view==='real')examNote=pick(bank.examNotes,'exam');
+    if(['exam','real','real2'].includes(view))examNote=pick(bank.examNotes,'exam');
   }
   // Меняем только декор. Терминал, черновик, ответы и таймер не перерисовываем.
   document.addEventListener('visibilitychange',()=>{
@@ -48,7 +55,7 @@ function setupPortal() {
   });
   $('egg').onclick=e=>{e.preventDefault();put('eggtext',pick(bank.easterEggs,'egg'))};
 document.querySelectorAll('[data-reply]').forEach((b,i)=>b.onclick=()=>put('reply',pick(bank.entryReplies[['voluntary','forced','asm','look'][i]],'entry'+i)));
-const oldAu=$('auform'), newAu=oldAu.cloneNode(true);oldAu.replaceWith(newAu);newAu.onsubmit=e=>{e.preventDefault();const q=$('auquery').value.trim().toLowerCase(),r=$('auresult');r.replaceChildren();if(['аутим','au_team','#au_team','ау тим','ауteam','ау'].includes(q)){const p=document.createElement('p');p.textContent=pick(bank.auSearch,'au');const a=document.createElement('a');a.href='https://t.me/au_team_news';a.target='_blank';a.rel='noopener noreferrer';a.textContent='#au_team — внешний Telegram-канал';r.append(p,a)}else{r.textContent='Ошибка 404: маршрут до результатов поиска не найден.'}};
+  installSearch(bank,pick);
 let cn;try{cn=localStorage.getItem('seti-v5-case');if(!bank.caseNumbers.includes(cn)){cn=pick(bank.caseNumbers,'case');localStorage.setItem('seti-v5-case',cn)}}catch(e){cn=pick(bank.caseNumbers,'case')}put('caseNum',cn);
   return {refreshPortal,pick};
 }
@@ -103,8 +110,8 @@ function commandNote(d,raw,ok,repair,previous){
     if(apply||s.mode==='cfg'&&d.os==='EcoRouter')s.seen={};
   }
   if(!$('networkStatus'))return;
-  const topic=raw.toLowerCase().match(/\b(ospf|bgp|nat|vrrp|dhcp|bfd|qos|firewall|route|vlan|arp|vpn|vrf|interface|mask)\b/)?.[0];
-  const key=saved||apply?'commit':check?'check':/\b(gw4|default-router)\b/.test(raw)?'gateway':
+  const topic=raw.toLowerCase().match(/\b(gre|nhrp|ike|ipsec|l2tpv3|ospf|bgp|nat|vrrp|dhcp|bfd|qos|firewall|route|vlan|arp|vpn|vrf|interface|mask)\b/)?.[0];
+  const key=['gre','nhrp','ike','ipsec','l2tpv3'].includes(topic)?topic:saved||apply?'commit':check?'check':/\b(gw4|default-router)\b/.test(raw)?'gateway':
     /^security (zone|zone-pair) /.test(raw)?'firewall':topic||(/^ip /.test(raw)?'ip':'syntax');
   const failed=ping&&!ping.ok||check&&!m.free&&d.checks.some(c=>c.cmd===raw&&!s.seen[c.cmd]);
   const event=!ok?'bad':failed?'failed':ping?.kind==='repair'?'restored':saved?'saved':apply?'applied':
@@ -135,9 +142,9 @@ function navigate(view) {
 }
 function showSection(view) {
   document.querySelector('.layout>aside .coachCmd')?.remove();
-  const page = ['exam','free','source','practice','real'].includes(view) ? 'workspace' : view;
+  const page = ['exam','free','source','practice','real','real2'].includes(view) ? 'workspace' : view;
   document.querySelectorAll('body > .page').forEach(el => el.hidden = el.id !== page);
-  const section=krTimed()?'exam':view==='source'?'real':view==='practice'&&unifiedMode()?'full':view;
+  const section=view==='exam'?'real':view==='source'?(store.krCourse===2?'real2':'real'):view==='practice'&&unifiedMode()?'full':view;
   portal.refreshPortal(section);
   document.querySelectorAll('#nav button').forEach(btn => {
     const active = btn.dataset.view === section;
@@ -145,7 +152,7 @@ function showSection(view) {
     if(active) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
   });
-  if(!document.hidden)updateTitle(false);
+  updateTitle(false);
   $('workspace').classList.toggle('examdesk',view==='exam');
   $('workspace').classList.remove('consoleWide');
   if(page!=='labs'&&$('labContent').childElementCount)$('labContent').replaceChildren();
@@ -203,7 +210,7 @@ function drawRecord(){
   lines[2].textContent='Тем с результатом проверки — '+passed.length+' · Завершено КР — '+(store.examCount||0);
   lines[3].textContent='Ошибки ввода — '+errors.reduce((sum,[,count])=>sum+count,0);
   const rows=[
-    ...(store.examHistory||[]).map(e=>[e.timeout?'Время истекло':'Сдано','КР · вариант '+e.ticket+(e.setId?' · набор '+e.setId:''),e.result]),
+    ...(store.examHistory||[]).map(e=>[e.timeout?'Время истекло':'Сдано','КР № '+(e.course||1)+' · вариант '+e.ticket+(e.setId?' · набор '+e.setId:''),e.result]),
     ...errors.map(([id,n])=>['Ошибка',topicName(id),'Ошибок ввода — '+n]),
     ...passed.map(([id])=>['Проверка',topicName(id),'Есть результат'])
   ];
@@ -363,7 +370,7 @@ function selectConnection(el,model,edge,m,expanded){
   sheet.querySelectorAll('.portPeer').forEach(row=>row.classList.remove('portPeer'));
   for(const [name,port] of ends){
     const idx=m.source?m.rows.findIndex(([n,p])=>n===name&&p===port):-1;
-    if(sheet.dataset.sheet==='source'){
+    if(sheet.dataset.sheet==='source'&&!m.kr2){
       const cell=krCells[idx];if(!cell)continue;
       sheet.querySelectorAll('tbody tr')[cell[0]].cells[cell[1]].classList.add('portPeer');
     }else{
@@ -395,7 +402,7 @@ document.addEventListener('click',e=>{
   if(!nav)return;
   const target=nav.dataset.view||nav.hash.slice(1);
   if(target==='contents')$('contents').open=true;
-  if(!['home','labs','exam','practice','full','real','free','sim','wiki','record'].includes(target))return;
+  if(!['home','labs','exam','practice','full','real','real2','free','sim','wiki','record'].includes(target))return;
   e.preventDefault();
   if(nav.dataset.lab)store.labNo=Number(nav.dataset.lab);
   navigate(target==='sim'?'practice':target);
@@ -410,6 +417,7 @@ for(const [id,title] of Object.entries(titles)){
   $('topicIndex').append(link,' · ');
 }
 let examNote='';
+let portalTitle='';
 const portal=setupPortal();
 store.view='home';
 timedOut();
@@ -430,7 +438,7 @@ function prepareWires(model,m){
       return [node.id,...(port||['—','—'])];
     });
     e.ends=ends||[];
-    if(m?.source){
+    if(m?.source&&!m.kr2){
       const label=m.ge.indexOf(e.ends.find(([n])=>n==='R2')?.[1]);
       e.name=label>=0?['TRANSIT R1','TRANSIT R3','WAN'][label]:e.v==='Интернет'?'Интернет':'LAN';
     }
@@ -460,7 +468,12 @@ function wireCaptions(model,pts,half,step,w,h){
   for(const edge of model.edges){
     if(!edge.active)continue;
     const [x,y]=pts.get(edge.u),[X,Y]=pts.get(edge.v);
+    if(model.kr2&&edge.overlay){
+      place(edge.name,(x+X)/2,y-101,'segmentName',edge);
+      continue;
+    }
     for(const [id,p] of edge.ends||[]){
+      if(model.kr2&&id!==edge.u)continue;
       if(!p||/^(—|L2|IPv4|VIP|Сеть)$/.test(p))continue;
       const first=id===edge.u,dx=first?X-x:x-X,dy=first?Y-y:y-Y;
       const [a,b]=pts.get(id);
@@ -468,8 +481,8 @@ function wireCaptions(model,pts,half,step,w,h){
       const side=Math.sign(dx);
       const offset=side?(half+label.length*3.65+6):0;
       // На горизонтальной линии подпись держим ниже кабеля, на диагонали — у его выхода из узла.
-      const rise=dy===0?15:model.photo&&dx?Math.sign(dy)*(offset*Math.abs(dy/dx)-16):Math.sign(dy)*(side?24:58);
-      place(label,a+side*offset,b+rise,'wireEnd',edge);
+      const rise=model.kr2&&!dx?Math.sign(dy)*84:dy===0?15:model.photo&&dx?Math.sign(dy)*(offset*Math.abs(dy/dx)-16):Math.sign(dy)*(side?24:58);
+      place(label,a+side*offset+(model.kr2&&!dx?42:0),b+rise,'wireEnd',edge);
     }
     place(edge.name,(x+X)/2,(y+Y)/2-(y===Y?24:0),'segmentName',edge);
   }

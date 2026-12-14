@@ -1,6 +1,7 @@
 'use strict';
 // Выполнение оценивается по активной конфигурации, отдельно от сохранения.
 function deviceSteps(m,d){
+  if(m.kr2)return k2State(m).steps[d.name];
   const n=d.name,s=devstate(d),rows=[];
   const add=(name,ok,origin='')=>rows.push({name,ok:!!ok,origin});
   if(!m.source){
@@ -171,6 +172,7 @@ function commandLesson(m,d,cmd,context=[]){
   const identity=pc?'ALT Linux 10.4':eco?'EcoRouterOS · версия не уточнена':'Eltex vESR 1.34';
   const mode=pc?'оболочка root':context.length?context.join(' → '):/^(configure|show|commit|confirm|write|ping)/.test(cmd)?'исполнительный режим':'глобальная конфигурация';
   const info=[d.name+' · '+identity+' · '+mode,explanation(d,cmd,context)];
+  if(m.kr2)return k2Explain(m,d,cmd,context,info);
   let test=pc?'nmcli device show ens19':'show running-config',issue=pc?'Проверь имя и активацию профиля.':'Проверь уровень CLI и применение изменений.';
   const path=context.concat(cmd).join('|');
   const ips=cmd.match(/\b(?:\d+\.){3}\d+\b/g)||[];
@@ -200,4 +202,29 @@ function commandLesson(m,d,cmd,context=[]){
   else if(/ip address|interface |service-instance|port ge/.test(path)){test='show ip route';issue='Сверь порт и префикс. У R2 проверь привязку логического интерфейса к порту.'}
   if(!/^(show|ping|nmcli device)/.test(cmd))info.push('Проверка после применения — '+test+'. '+issue);
   return info.filter(Boolean).join('\n');
+}
+
+// Одни и те же объяснения в разборе ЛР, тематических задач и обеих КР.
+function protocolNote(cmd,ctx=[]){
+  const scope=ctx.join('|');
+  if(/^network /.test(cmd)&&/router bgp|address-family/.test(scope))
+    return 'Объявляет указанный префикс через BGP. Сначала найди маршрут с точно такой же длиной маски в локальной таблице. Established сам по себе не создаёт анонс.';
+  if(/^network .* area /.test(cmd))return 'Включает OSPF на интерфейсах, попавших в сеть до слова area. Последний аргумент — область. Сверь её с противоположной стороной.';
+  if(cmd==='exit-address-family')return 'Закрывает раздел семейства адресов и возвращает к процессу BGP на EcoRouter.';
+  if(cmd.includes('route-reflector-client'))return 'Помечает соседа или группу клиентами отражателя. Проверь получение префикса на другом клиенте, иначе ты проверишь только половину пути.';
+  if(cmd.includes('peer-group'))return cmd.endsWith('peer-group')?'Создаёт набор общих свойств соседей. Само объявление группы ещё не привязывает соседей.':'Сосед слева наследует настройки группы справа. Проверь её AS и источник соединения.';
+  if(cmd.includes('update-source'))return 'Задаёт локальный источник TCP-сессии BGP. Удалённая сторона должна ожидать именно этот адрес и иметь обратный маршрут к нему.';
+  if(cmd.includes('ebgp-multihop'))return 'Задаёт допустимый TTL для внешнего соседства. При работе через loopback адрес соседа не принадлежит непосредственно подключённому транзиту.';
+  if(cmd.includes('fall-over bfd'))return 'Связывает BGP с BFD. Сигнал об отказе позволяет сбросить соседство до истечения обычного таймера BGP.';
+  if(cmd.includes('remote-as'))return 'Номер AS напротив. Сравни с номером процесса BGP на соседе, затем со своим, чтобы определить тип сессии.';
+  if(cmd.startsWith('address-family ipv4'))return 'Открывает параметры обмена одноадресными IPv4-маршрутами. Проверь активацию семейства для каждого соседа.';
+  if(cmd.startsWith('ip nhrp map '))return 'Первый адрес принадлежит туннелю, второй — транспортной сети. Чтобы добраться до второго, NHRP ещё не должен требоваться.';
+  if(cmd.startsWith('ip nhrp nhs '))return 'Выбирает сервер регистрации по внутреннему адресу Hub. Проверь соответствие этому адресу в карте NHRP.';
+  if(cmd.includes('session-id '))return 'Номер идентифицирует сессию L2TPv3. Сравни local на одной стороне с remote на другой, а затем наоборот.';
+  if(/^(local|remote) network /.test(cmd))return 'Селектор IPsec отбирает трафик. На другой стороне направления сетей меняются местами. Уточнение protocol сужает набор пакетов.';
+  if(cmd.startsWith('bind-interface vti'))return 'Связывает IKE-шлюз с виртуальным интерфейсом. Решение о передаче через такой VPN принимает таблица маршрутов.';
+  if(cmd.startsWith('traffic-shape '))return 'Задаёт исходящую скорость в кбит/с. При коротком всплеске избыток ждёт в очереди, при её переполнении возможны потери.';
+  if(cmd.startsWith('rate-limit '))return 'Ограничивает входящий поток на этом порту. Сверь направление относительно устройства, а не пользователя.';
+  if(/^ip route \S+ \S+$/.test(cmd))return 'Первый аргумент — удалённая сеть с префиксом, второй — следующий узел. Сначала проверь путь до соседа, затем обратный маршрут из удалённой сети.';
+  return '';
 }

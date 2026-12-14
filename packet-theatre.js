@@ -101,7 +101,7 @@ function linkDialogue(t,ip){
   packetAttempts.set(t.stage,recent);
   const id=JSON.stringify([t.view,t.module.ticket,t.module.id,t.device,ip]);
   const prior=recent.get(id),signature=packetSignature(t.module);
-  const master=t.module.source?krState(t.module).master:null;
+  const master=t.module.source&&!t.module.kr2?krState(t.module).master:null;
   const changed=prior?.signature!==signature;
   const same=!t.ok&&prior&&!prior.ok&&!changed&&prior.reason===t.reason;
   const tries=same?prior.tries+1:1;

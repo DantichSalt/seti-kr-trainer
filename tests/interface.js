@@ -95,10 +95,10 @@
       $('fullTicket').dispatchEvent(new Event('change'));
       check(moduleNow().unified&&$('fullTicket'),'Полная тренировка '+id);
     }
-    $('examNav').click();
+    $('realNav').click();$('examNav').click();
     for(let i=1;i<=10;i++){
       click('[data-ticket="'+i+'"]');
-      $('wikiNav').click();$('examNav').click();$('start').click();
+      $('wikiNav').click();$('realNav').click();$('examNav').click();$('start').click();
       check(store.krExam.ticket===i&&$('krClock')&&moduleNow().source.ticket===i&&!$('answer')&&!$('hint'),'КР '+i);
       $('mapOpen').click();
       const svg=$('expandedMap').firstElementChild, rect=svg.getBoundingClientRect();

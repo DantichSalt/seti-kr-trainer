@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent
 PROFILE = ROOT.parent / "materials" / "context" / "KR3.json"
 PAGE = "Seti_KR_trainer.html"
 ASSETS = {PAGE, "break.css", "break.js", "stage2-ui.js", "stage2-ui.css",
-          "humor-bank-v5.js", "christmas.js", "kr-topology.js", "kr-variants.js", "packet-bank.js", "packet-theatre.js", "workspace.js", "kr-paper.js", "study.js", "coach.js"}
+          "humor-bank-v5.js", "christmas.js", "flight.js", "portal-bank.js", "kr2.js", "kr-topology.js", "kr-variants.js", "packet-bank.js", "packet-theatre.js", "workspace.js", "kr-paper.js", "study.js", "coach.js"}
 
 
 def preview_page():

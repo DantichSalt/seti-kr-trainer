@@ -2,7 +2,7 @@
 
 // Один снимок учебного задания для обеих панелей. Вводом управляет только терминал.
 function coachingAllowed(){
-  return store.view==='practice'||store.view==='labs'||store.view==='source'&&!krTimed();
+  return store.view==='practice'||store.view==='labs'||store.view==='source'&&!krTimed()&&!store.krDrill?.includes(':solo:');
 }
 // После объединения задач интерфейс может встретиться раньше объявления его зоны.
 // Переставляем только объявления, сохраняя порядок правил и исходное дерево.
@@ -17,6 +17,7 @@ function teachingTree(m,d){
   return declarations.concat(rest);
 }
 function coachDiagnostics(m,d){
+  if(m.kr2)return [...m.plans[d.name].checks];
   const checks=m.source?krDiagnostics(d):practiceDiagnostics(d);
   if(m.source){
     const target=d.os==='ALT Linux'?'-c 4 '+m.source.rows[0][3]:
@@ -34,7 +35,7 @@ function commandPlan(m,d){
 function pendingCommand(plan){
   const {m,d,entries,lines,checks}=plan,s=devstate(d);
   const pc=d.os==='ALT Linux',eco=d.os==='EcoRouter';
-  const cfg=m.source?krComparable(s.candidate):s.candidate;
+  const cfg=m.kr2?k2Comparable(m,d,s.candidate):m.source?krComparable(s.candidate):s.candidate;
   const diag=()=>m.source?checks.find(c=>!s.seen[c]):d.checks.find(c=>!s.seen[c.cmd])?.cmd;
   if(pc){
     if(!s.hostName||m.source&&s.hostName!==d.name)return lines[0];
@@ -125,6 +126,7 @@ function attachLinks(plan){
   plan.links=physicalLinks(m).flatMap(([a,p,b,q])=>a===d.name?[[p,b,q]]:b===d.name?[[q,a,p]]:[]);
 }
 function portAndAddress(plan,cmd,ctx){
+  if(plan.m.kr2)return k2Origin(plan.m,cmd);
   const {m,d}=plan;
   const port=coachPort(plan,cmd,ctx);
   const ips=cmd.match(/\b(?:\d+\.){3}\d+\b/g)||[];
@@ -146,6 +148,7 @@ function portAndAddress(plan,cmd,ctx){
 }
 function coachText(plan,cmd,ctx){
   const {m,d,summary}=plan;
+  if(m.kr2&&cmd)return commandLesson(m,d,cmd,ctx);
   if(!cmd){
     const pending=!plan.lab&&deviceSteps(m,d).find(a=>!a.ok);
     return pending?'Следующая проверка — '+pending.name+'. Сверь рабочую конфигурацию и состояние соседнего устройства.':
@@ -172,7 +175,7 @@ function commandRows(plan,lines){
   return lines.map(raw=>{
     const cmd=raw.trim(),ctx=stack.slice();
     const entry=plan.entries.find(o=>o.key===path(ctx,cmd));
-    if(cmd==='exit')stack.pop();
+    if(cmd==='exit'||cmd==='exit-address-family')stack.pop();
     else if(cmd==='end')stack=[];
     else if(entry?.branch)stack.push(cmd);
     else if(plan.lab&&/^(interface |port ge|router |security zone(?:-pair)? |rule |nat source$|ruleset |service-instance |object-group |vrrp |policy-map |class-map |route-map |tunnel |address-family |ip dhcp-server pool )/.test(cmd))stack.push(cmd);

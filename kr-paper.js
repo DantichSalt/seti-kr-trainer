@@ -3,10 +3,12 @@
 const krColumns=['Участок','Префикс','Узел','Его адрес','Узел','Его адрес'];
 const krCells=[[1,5],[2,3],[0,5],[3,3],[1,3],[4,3],[3,5],[4,5],[8,5],[8,3]];
 function krOriginal(data){
+  if(data.kr2)return k2Table(data);
   return tableGrid(krColumns,data.rows)+
     '<div class="paperNote">Строки 1–3 — общая LAN. Адрес справа от узла. Прочерк — нет пары. DNS — '+esc(data.dns)+'.</div>';
 }
 function krPaper(d,ticket){
+  if(d.kr2)return k2Paper(d);
   const f=krFeatures(ticket),generated=!!d.ticket;
   const check={
     fw:'Сопоставь правила в обоих направлениях и проверь доступность DNS по IP из LAN с трансляцией адреса.',
@@ -54,8 +56,8 @@ function krPaper(d,ticket){
 function krWorking(m){
   const draft=slot().calculations||={};
   const field=(id,label)=>'<input data-draft="'+id+'" aria-label="'+esc(label)+'" value="'+esc(draft[id]||'')+'" autocomplete="off">';
-  const rows=m.rows.slice(0,9).map(([name,port],i)=>{
-    const route=i<2?'gw':i===8?'hop':'next'+i;
+  const rows=(m.kr2?m.rows.filter(r=>r[0]!=='ISP'):m.rows.slice(0,9)).map(([name,port],i)=>{
+    const route=m.kr2?'next'+i:i<2?'gw':i===8?'hop':'next'+i;
     return '<tr><td>'+esc(name)+'</td><td>'+esc(port)+'</td><td>'+field('ip'+i,name+' '+port+' адрес с префиксом')+'</td><td>'+
       field(route,name+' '+port+' шлюз или next-hop')+'</td></tr>';
   });
@@ -94,6 +96,7 @@ function refreshPaper(m,host){
     row.classList.toggle('currentRow',sheet!=='source'&&row.cells[0].textContent===who);
     row.querySelectorAll('td').forEach(cell=>cell.classList.remove('givenCell','relatedCell'));
   }
+  if(m.kr2){for(const row of rows)row.classList.toggle('currentRow',row.cells[0].textContent===who);return}
   if(sheet==='source'){
     m.rows.forEach(([name,port],i)=>{
       if(name!==who)return;
