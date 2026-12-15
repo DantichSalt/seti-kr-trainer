@@ -99,7 +99,9 @@ function enhanceWorkspace(m){
   if($('devicePlan')){
     const control=button(menu,'',()=>{
       store.studyMode=store.studyMode==='solo'?'guided':'solo';
-      $('devicePlan').open=store.studyMode==='guided';save();label();
+      $('devicePlan').open=store.studyMode==='guided';
+      if($('addressGuide'))$('addressGuide').open=$('devicePlan').open;
+      save();label();
     });
     function label(){control.textContent=store.studyMode==='solo'?'Режим с объяснениями':'Самостоятельный режим'}
     label();

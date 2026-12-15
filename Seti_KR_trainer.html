@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#172841"><title>Практика сетей · КР № 1</title>
-<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=14"></head>
+<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=15"></head>
 <body>
 <header><div class="brand"><span id="nodeTop">Узел «Керосинка»</span><small>сетевой тренажёр / студентам и сочувствующим</small></div><button id="themeSwitch"></button><button id="help">Справка</button></header>
 <div id="menuLoading" role="status">Меню загружается… <a href="">Повторить загрузку</a></div>
@@ -2457,7 +2457,7 @@ function render(focus=false){
  if(!showSection(store.view))return;
  if(['real','real2'].includes(store.view)){
   updateMenu(null);
-  $('main').innerHTML='<section class="hero"><h1>Подготовка к КР № '+(store.view==='real2'?2:1)+'</h1><p>Выбери вариант и этап. Расчёты и настройки хранятся отдельно для каждого набора. <i>'+esc(examNote)+'</i></p></section><section class="panel pad examBrief prepPage"><div id="krSetup"></div><div id="krLessons" class="krLessons"></div></section>';
+  $('main').innerHTML='<section class="hero"><h1>Подготовка к КР № '+(store.view==='real2'?2:1)+'</h1><p>Выбери вариант. Первый раз здесь? Начни с тренировки или открой нужный шаг отдельно. <i>'+esc(examNote)+'</i></p></section><section class="panel pad examBrief prepPage"><div id="krSetup"></div><div id="krLessons" class="krLessons"></div></section>';
   return krPrep(false,true);
  }
  if(store.view==='source'&&krSlot().finished)return krResults();
@@ -2879,7 +2879,7 @@ Object.assign(quips,{
 });
 function winterMeme(cmd){const c=cmd.toLowerCase();return pickQuip(c.includes('ospf')?'ospf':c.includes('address')?'address':c.includes('vc-id')?'vc':c.includes('interface')?'port':'typo')}
 applyTheme();
-</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=12"></script><script src="packet-theatre.js?v=14"></script><script src="kr-variants.js?v=11"></script><script src="kr2.js?v=1"></script><script src="kr-topology.js?v=14"></script><script src="kr-paper.js?v=14"></script><script src="study.js?v=14"></script><script src="workspace.js?v=14"></script><script src="coach.js?v=14"></script><script src="portal-bank.js?v=1"></script><script src="stage2-ui.js?v=14"></script><script src="christmas.js"></script><script src="flight.js?v=1"></script>
+</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=12"></script><script src="packet-theatre.js?v=14"></script><script src="kr-variants.js?v=11"></script><script src="kr2.js?v=15"></script><script src="kr-topology.js?v=15"></script><script src="kr-paper.js?v=15"></script><script src="study.js?v=15"></script><script src="workspace.js?v=15"></script><script src="coach.js?v=15"></script><script src="portal-bank.js?v=1"></script><script src="stage2-ui.js?v=15"></script><script src="christmas.js"></script><script src="flight.js?v=1"></script>
 <script>
 const pendingMenu=document.getElementById('menuLoading');
 if(pendingMenu)pendingMenu.firstChild.textContent='Не удалось запустить меню. Проверь доступность файлов тренажёра. ';

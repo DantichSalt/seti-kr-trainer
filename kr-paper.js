@@ -90,6 +90,28 @@ function refreshPaper(m,host){
     old.outerHTML=html;host.dataset.signature=html;host.dataset.rendered=sheet;
     host.querySelector('.tabler').scrollTo(x,y);
   }
+  if(sheet==='source'&&krGuideEnabled(m)){
+    const table=host.querySelector('table');
+    if(!table.classList.contains('guidedSource')){
+      table.classList.add('guidedSource');
+      const cards=krAddressCards(m);
+      const link=([r,c],i)=>{
+        const cell=table.tBodies[0].rows[r].cells[c],value=cell.textContent;
+        const b=button(cell,value,()=>$('addressGuide')?.selectCard(i,true));
+        b.className='explainIP';
+        b.title='Разобрать адрес · '+cards[i].name+' · '+cards[i].port;
+        cell.replaceChildren(b);
+      };
+      cards.forEach((card,i)=>{
+        link(card.cell,i);
+        if(m.kr2&&card.via)link([i,4],i);
+      });
+      if(!m.kr2)link([0,3],0);
+      if(!host.querySelector('.paperNote'))host.insertAdjacentHTML('beforeend','<div class="paperNote"></div>');
+      host.querySelector('.paperNote').textContent='Нажми на адрес для разбора рядом с терминалом.'+(m.kr2?'':' Строки 1–3 — общая LAN. DNS — '+m.source.dns+'.');
+    }
+    $('addressGuide')?.mark(false);
+  }
   const who=current().name,ctx=portContext(current());
   const rows=[...host.querySelectorAll('tbody tr')];
   for(const row of rows){
@@ -105,4 +127,167 @@ function refreshPaper(m,host){
     });
     if(/^R[123]$/.test(who))for(const j of [2,3])rows[4+Number(who[1])].cells[j].classList.add('relatedCell');
   }
+}
+
+// Координаты хранятся относительно исходной таблицы, без строки заголовка.
+// Один и тот же разбор используется в таблице и в объяснениях команд.
+function krAddressCards(m){
+  const s=m.source;
+  if(m.kr2)return s.rows.map(([name,port,cidr,segment,via],i)=>{
+    const peer=via?s.rows.findIndex(row=>row[3]===segment&&k2host(row[2])===via):-1;
+    return {name,port,cidr,segment,via,cell:[i,3],prefix:[i,3],peer:peer>=0?[peer,3]:null};
+  });
+  const cards=m.rows.map(([name,port],i)=>{
+    const row=krRefs[i],cell=krCells[i],lan=row===0;
+    const peer=lan?(i<2?[0,3]:null):[row,cell[1]===3?5:3];
+    return {name,port,cell,prefix:[row,1],cidr:krIP(m,i),peer,
+      segment:lan?'LAN':s.rows[row][2]+' ↔ '+s.rows[row][4],
+      via:peer?s.rows[peer[0]][peer[1]]:'',lease:i===0&&m.features.ha};
+  });
+  for(let i=5;i<=7;i++)cards.push({name:'R'+(i-4),port:i===6?'loopback.1':'loopback 1',cidr:s.rows[i][1],cell:[i,3],prefix:[i,1],segment:'Loopback'});
+  return cards;
+}
+
+function krSubnetText(cidr){
+  const [addr,len]=cidr.split('/'),size=2**(32-len);
+  const dotted=n=>[24,16,8,0].map(bit=>(n>>>bit)&255).join('.');
+  const mask=dotted(2**32-size),net=networkOf(cidr),base=ipNumber(k2host(net));
+  if(len==='32')return '/32 ('+mask+') обозначает ровно один адрес '+addr+'. У него нет второго конца линии.';
+  if(len==='31')return '/31 ('+mask+') объединяет два адреса линии точка-точка.';
+  return '/'+len+' = '+mask+'. Обнуляем '+(32-len)+' младших бит адреса и получаем сеть '+net+'. В блоке '+size+
+    ' адресов. Крайние заняты сетью и широковещательным адресом '+dotted(base+size-1)+'. Узлам доступны '+dotted(base+1)+' – '+dotted(base+size-2)+'.';
+}
+
+function krAddressReason(m,a){
+  const [row,col]=a.cell,source=m.source,own=k2host(a.cidr),prefix='/'+a.cidr.split('/')[1];
+  const local=a.name+' · '+a.port,loop=a.segment==='Loopback';
+  const lines=[];
+  if(m.kr2){
+    lines.push('Строка '+(row+1)+' · '+local+' → '+a.segment+'. В графе «Дано · IP» уже записан адрес с префиксом '+a.cidr+'. '+
+      (a.segment==='WAN'?'Адрес PE и его шлюз заданы в условии на фото.':'Значение взято из учебного набора № '+source.seed+'.')+
+      (source.rows[row][5]?' Метка '+source.rows[row][5]+' нужна для сверки с фото. В CLI используй имя порта модели.':''));
+  }else{
+    const side=col===5?'правой':'левой';
+    lines.push('Строка '+(row+1)+'. В '+side+' паре найди '+a.name+' и возьми '+own+' сразу справа от имени (столбец '+(col+1)+'). '+
+      (a.prefix[0]!==row?'Пустая графа «Префикс» продолжает общую LAN из строки 1. ':'')+
+      'Из '+source.rows[a.prefix[0]][1]+' в столбце 2 берём только '+prefix+'. '+(a.lease?'Ожидаем аренду '+a.cidr+' по DHCP. Вручную её не прописываем.':'Для '+a.port+' получается '+a.cidr+'.'));
+  }
+  const eco=m.kr2?a.name==='PE'&&!source.f.dm:a.name==='R2';
+  if(eco&&!loop){
+    const logical=m.kr2?row-6:m.ge.indexOf(a.port);
+    lines.push('Порт '+a.port+' связан через service-instance с e'+logical+'. Адрес назначают на e'+logical+'.');
+  }
+  if(a.name==='ISP')lines.push('Провайдер уже настроен. С этой стороны линии взят шлюз для '+(m.kr2?'PE':'R2')+' — '+own+'. Отдельно настраивать ISP не нужно.');
+  else if(loop)lines.push('Это логический адрес самого '+a.name+'. Он не указывает на соседа. Для Router ID по условию берут '+own+' без /32.');
+  else if(a.peer){
+    const [r,c]=a.peer;
+    const peer=m.kr2?source.rows[r][0]+' · '+source.rows[r][1]:source.rows[r][c-1];
+    const pc=/^(PC|Srv)/.test(a.name);
+    const isDefault=m.kr2?a.segment==='WAN'||(a.name==='BR'&&source.f.under&&!source.f.dual):a.name!=='R2'||r===8;
+    const dest=pc?'Шлюз':isDefault?'Шлюз по умолчанию':'Сосед на линии';
+    lines.push(dest+' — '+a.via+' ('+peer+', строка '+(r+1)+', столбец '+(c+1)+'). '+
+      (m.kr2?'Сверь с графой «Шлюз / сосед» в строке '+(row+1)+'. ':'')+
+      (pc?(!m.kr2&&(m.features.vrrp||m.features.ha)?'Это общий VIP. При смене активного R1 или R3 клиент продолжает отправлять пакеты на тот же адрес.':'Именно этот порт маршрутизатора доступен из локальной сети ПК и принимает пакеты в другие сети.'):
+       dest==='Шлюз по умолчанию'?'Если для цели нет более точного маршрута, 0.0.0.0/0 направляет пакет соседу. Свой '+own+' оставь на порту.':
+       'Это другой конец той же сети. Само наличие соседа не требует маршрута по умолчанию.')+
+      ' В поле следующего узла указывают IP без префикса.');
+  }else if(a.segment.startsWith('LAN')){
+    lines.push('Это локальный порт маршрутизатора. '+(!m.kr2&&(m.features.vrrp||m.features.ha)?'Клиенты используют общий VIP '+source.rows[0][3]+' из строки 1. Свой IP остаётся на каждом маршрутизаторе.':'Для клиентов этой LAN он служит шлюзом.')+' Выход во внешнюю сеть ищи на другом порту.');
+  }else{
+    const neighbors=source.rows.filter(r=>r[3]===a.segment&&r[0]!==a.name).map(r=>r[0]+' '+r[2]);
+    lines.push('Логическая сеть '+a.segment+'. В ней также находятся '+neighbors.join(', ')+'. Отличай эти адреса от внешних адресов, между которыми строится туннель.');
+  }
+  return lines;
+}
+
+function krGuideEnabled(m){
+  return m.source&&!krTimed()&&m.drill?.mode!=='solo';
+}
+function krInstallGuide(m,plan,guided){
+  if(!krGuideEnabled(m))return;
+  const panel=deskSection(plan.parentNode,'Как читать адреса',guided);
+  panel.id='addressGuide';plan.before(panel);
+  const cards=krAddressCards(m);
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','Разобрать адрес устройства и порта');
+  cards.forEach((a,i)=>select.add(new Option(a.name+' · '+a.port+' → '+a.segment,i)));
+  const body=document.createElement('div');body.setAttribute('aria-live','polite');
+  panel.append(select,body);
+  const host=$('workspaceAddresses');
+  function choose(index,reveal=false){
+    if(index<0)return;
+    const a=cards[index];
+    select.value=index;
+    panel.querySelector('summary').textContent='Откуда взялся адрес · '+a.name+' · '+a.cidr;
+    body.innerHTML=krAddressReason(m,a).map(line=>'<p>'+esc(line)+'</p>').join('')+
+      '<details><summary>Как посчитать сеть и маску '+esc(networkOf(a.cidr))+'</summary><p>'+esc(krSubnetText(a.cidr))+'</p></details>';
+    if(reveal){
+      panel.open=true;
+      if(host.dataset.sheet!=='source')host.querySelector('[data-sheet=source]').click();
+      if(matchMedia('(max-width:800px)').matches)panel.scrollIntoView({block:'nearest'});
+      const parent=panel.parentElement;
+      parent.scrollTop+=panel.getBoundingClientRect().top-parent.getBoundingClientRect().top-25;
+    }
+    panel.mark(reveal);
+  }
+  panel.mark=scroll=>{
+    if(host.dataset.sheet!=='source')return;
+    const rows=[...host.querySelectorAll('tbody tr')],a=cards[select.value];
+    host.querySelectorAll('.guideCell,.guidePeer').forEach(e=>e.classList.remove('guideCell','guidePeer'));
+    if(!a||!panel.open)return;
+    const target=([r,c])=>rows[r].cells[c];
+    target(a.cell).classList.add('guideCell');
+    target(a.prefix).classList.add('guideCell');
+    if(a.peer)target(a.peer).classList.add('guidePeer');
+    if(m.kr2&&a.via)rows[a.cell[0]].cells[4].classList.add('guidePeer');
+    if(scroll){
+      const cell=target(a.cell),wrap=cell.closest('.tabler');
+      wrap.scrollTop=cell.offsetTop-wrap.clientHeight/2;
+      wrap.scrollLeft=cell.offsetLeft-wrap.clientWidth/2;
+    }
+  };
+  panel.sync=()=>{
+    const d=current(),ctx=portContext(d),identity=d.name+'|'+ctx.context;
+    if(panel.dataset.context===identity)return;
+    panel.dataset.context=identity;
+    const logical=ctx.context.match(/^interface e([0-2])$/);
+    const port=logical&&(m.kr2?'ge'+logical[1]:m.ge[+logical[1]]);
+    const match=cards.findIndex(a=>a.name===d.name&&(ctx.match(a.port)||a.port===port||
+      a.port==='lo1'&&ctx.context==='interface loopback 1'));
+    choose(match>=0?match:cards.findIndex(a=>a.name===d.name));
+  };
+  panel.selectCard=choose;
+  select.onchange=()=>choose(+select.value,true);
+  panel.ontoggle=()=>panel.mark(panel.open);
+  panel.sync();
+}
+
+// В подсказке для команды различаем свой IP, префикс назначения и следующий узел.
+function krAddressInCommand(m,d,cmd){
+  if(!m?.source||!/(?:ip address |ip route |nmcli con |router-id |network )/.test(cmd))return '';
+  const cards=krAddressCards(m),own=cards.filter(a=>a.name===d.name);
+  const local=own.find(a=>cmd.includes(a.cidr)||a.lease&&cmd.includes('method auto'));
+  const route=cmd.match(/^ip route (\S+) (\S+)/);
+  if(route){
+    const [,dest,via]=route;
+    const link=own.find(a=>a.via===via);
+    if(!link)return '';
+    const [r,c]=link.peer;
+    const target=dest==='0.0.0.0/0'?'если нет более точного маршрута':'для сети или узла '+dest;
+    return 'На '+d.name+' '+target+' отправляем пакет через '+link.port+'. В сети '+networkOf(link.cidr)+' свой адрес '+k2host(link.cidr)+
+      ' (строка '+(link.cell[0]+1)+'). Следующий узел — '+via+' на другом конце линии (строка '+(r+1)+', столбец '+(c+1)+'). Его указываем без маски.';
+  }
+  if(cmd.startsWith('network ')){
+    const net=cmd.split(' ')[1],card=own.find(a=>networkOf(a.cidr)===net);
+    if(card)return 'В строке '+(card.cell[0]+1)+' адрес порта '+card.port+' — '+card.cidr+'. Для объявления сети обнуляем биты узла и получаем '+net+'.';
+  }
+  if(local&&/^(ip address |nmcli con )/.test(cmd)){
+    const why=krAddressReason(m,local);
+    return [...why,krSubnetText(local.cidr)].join(' ');
+  }
+  if(cmd.includes('router-id ')){
+    const lo=own.find(a=>a.segment==='Loopback'&&cmd.endsWith(' '+k2host(a.cidr)));
+    if(lo)return 'Возьми собственный loopback '+lo.cidr+' из строки '+(lo.cell[0]+1)+'. Здесь нужен идентификатор маршрутизатора, поэтому /32 опускается.';
+  }
+  return '';
 }

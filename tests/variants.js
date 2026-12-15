@@ -93,9 +93,11 @@
     store.krSessions={};
    }
    navigate('practice');store.ticket=t;krPrep();
-   assert($('krLessons').children.length===9,'Уроки '+t);
-   $('krLessons').children[5].click();
-   assert(moduleNow().ticket===t&&$('dialogBody').querySelectorAll('input').length===spec[t-1].split(' ').length,'Технологии '+t);
+   assert($('krLessons').querySelectorAll('button').length===9,'Уроки '+t);
+   $('practiceSteps').children[5].click();
+   assert(!$('dialog').open&&$('stepCheck'),'Шаг без окна '+t);
+   $('stepCheck').click();
+   assert(moduleNow().ticket===t&&!$('dialog').open&&$('stepQuiz').querySelectorAll('input').length===spec[t-1].split(' ').length,'Технологии '+t);
    $('dialog').close();
   }
   return 'OK · 40960 таблиц, '+count+' конфигураций, '+broken+' отказов, подготовка 1–10';

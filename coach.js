@@ -155,7 +155,7 @@ function coachText(plan,cmd,ctx){
       plan.lab?'Блок принят. Переходи к следующей части работы.':'Шаги устройства пройдены. Сверь итоговые проверки задания.';
   }
   const why=explanation(d,cmd,ctx);
-  let detail=portAndAddress(plan,cmd,ctx);
+  let detail=krAddressInCommand(m,d,cmd)||portAndAddress(plan,cmd,ctx);
   if(/^configure/.test(cmd)){
     const first=plan.entries.find(o=>!plan.lab&&!devstate(d).candidate[o.key]);
     const goal=first?.name.replace(/^security zone /,'создать зону ').replace(/^interface /,'выбрать порт ');
@@ -186,7 +186,7 @@ function breakdown(plan,lines){
   const {m,d}=plan;
   return commandRows(plan,lines).map(({cmd,ctx},i)=>{
     const mode=d.os==='ALT Linux'?'оболочка root':ctx.join(' → ')||(/^(?:show|configure|commit|confirm|write|ping)/.test(cmd)?'исполнительный режим':'глобальная конфигурация');
-    const notes=portAndAddress(plan,cmd,ctx);
+    const notes=m.source?'':portAndAddress(plan,cmd,ctx);
     const reason=m.source?commandLesson(m,d,cmd,ctx):explanation(d,cmd,ctx);
     const more=plan.lab?(reason||notes?'':plan.summary):!m.source&&/^(?:ip address|match|rule |security zone-pair|network |nmcli|bfd|vrrp |ip route)/.test(cmd)?parameterGuide(d,cmd):'';
     const page=plan.lab?'':docLink(d,cmd,ctx);

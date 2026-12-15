@@ -85,14 +85,45 @@
     pickDevice('PC-1');assert(next().includes('hostnamectl')&&q('.coachHint summary').textContent.includes('PC-1'),'Смена узла');
     $('fullNav').click();$('hint').click();q('.coachHint button').click();layout();
     assert(q('.terminalColumn .coachCmd[open]')&&!q('aside .coachCmd'),'Команда в полном режиме');
+    store.studyMode='guided';
+    for(const section of ['real','real2']){
+      for(let i=0;i<7;i++){
+        navigate(section);
+        assert(document.documentElement.scrollWidth<=innerWidth,'Ширина '+section);
+        q('[data-step="'+i+'"]').click();
+        assert(!$('dialog').open&&$('stepQuiz').hidden&&$('addressGuide'),'Без окна '+section+i);
+        const device=current().name;
+        if(i===4){
+          assert(device===(section==='real2'?'PE':'R2'),'Активный маршрутизатор');
+          const gateway=section==='real2'?'10.10.10.1':moduleNow().source.rows[8][3];
+          assert(q('#addressGuide div').textContent.includes('Шлюз по умолчанию — '+gateway),'Шлюз провайдера');
+          const why=commandLesson(moduleNow(),current(),'ip route 0.0.0.0/0 '+gateway);
+          assert(why.includes('Следующий узел — '+gateway)&&why.includes('строка 9'),'Разбор маршрута');
+        }
+        $('stepCheck').click();
+        assert(!$('dialog').open&&q('#stepQuiz input')&&!$('stepQuiz').hidden,'Встроенная проверка '+section+i);
+        if(i===4&&section==='real2'){
+          const field=q('#stepQuiz input');
+          for(const [ip,wrong] of [['10.10.10.2','true'],['10.10.10.1','false']]){
+            field.value=ip;q('#stepQuiz button').click();
+            assert(field.getAttribute('aria-invalid')===wrong,'Адрес PE или ISP');
+          }
+        }
+        $('stepCheck').click();
+        assert($('stepQuiz').hidden,'Свернуть вопросы');
+        q('.explainIP').click();
+        assert(current().name===device&&$('addressGuide').open&&q('.guideCell')&&q('.guidePeer'),'Ячейка и терминал');
+        layout();
+      }
+    }
     $('realNav').click();
-    assert($('krLessons').children.length===9&&!$('dialog').open,'Подготовка на странице');
+    assert($('krLessons').querySelectorAll('button').length===9&&!$('dialog').open,'Подготовка на странице');
     const sel=q('[aria-label="Вариант подготовки"]');
     sel.value='9';sel.dispatchEvent(new Event('change'));
     const mode=q('[aria-label="Режим обучения"]');
     mode.value='solo';mode.dispatchEvent(new Event('change'));
-    $('krLessons').children[7].click();
-    assert(moduleNow().ticket===9&&!$('devicePlan').open,'Самостоятельный режим');
+    $('startTraining').click();
+    assert(moduleNow().ticket===9&&!$('devicePlan').open&&!$('addressGuide').open,'Самостоятельный режим');
     layout();
     localStorage.setItem(deskKey,'{"term":999,"map":-10,"height":"сломано"}');
     store.studyMode='guided';
@@ -100,6 +131,7 @@
     resetDesktop();
     pickDevice('PC1');const m=moduleNow();
     assert($('devicePlan').open&&!rect('.packetTheatre').height,'План и пустая сцена');
+    assert($('addressGuide').textContent.includes('DHCP')&&$('addressGuide').textContent.includes('строки 1'),'Аренда и общий префикс');
     q('[data-origin=gw]').click();
     assert(q('.givenCell').textContent===m.source.rows[0][3]&&q('.planNotes').innerText.includes('VIP'),'Источник шлюза');
     q('[data-origin=ip0]').click();

@@ -85,6 +85,15 @@ function krOrigin(m,key){
 }
 function showOrigin(m,key,box){
   const [cell,description,port,net]=krOrigin(m,key);
+  const guide=$('addressGuide');
+  if(guide){
+    const cards=krAddressCards(m);
+    const i=cards.findIndex(a=>a.name===current().name&&(
+      key.startsWith('ip')?a.port===port:key.startsWith('lo')?a.segment==='Loopback':
+      key==='gw'?a.segment==='LAN':/^(hop|back)/.test(key)&&a.port===port));
+    if(i>=0)guide.selectCard(i);
+    guide.open=false;
+  }
   const host=$('workspaceAddresses');
   host.querySelector('[data-sheet=source]').click();
   const rows=host.querySelectorAll('tbody tr');
@@ -101,6 +110,7 @@ function showOrigin(m,key,box){
 function refreshStudy(m){
   const plan=$('devicePlan');
   if(!plan)return;
+  $('addressGuide')?.sync();
   const d=current(),steps=deviceSteps(m,d);
   const s=devstate(d);
   const dirty=Object.keys({...s.running,...s.candidate}).filter(k=>!!s.running[k]!==!!s.candidate[k]);
@@ -148,6 +158,7 @@ function studyPanel(task,m){
   const plan=deskSection(task,'План',guided);plan.id='devicePlan';
   const checks=task.querySelector('.quickChecks');
   (checks||task.querySelector('.stage2-titlebar')).after(plan);
+  krInstallGuide(m,plan,guided);
   refreshStudy(m);
 }
 
@@ -172,13 +183,16 @@ function commandLesson(m,d,cmd,context=[]){
   const identity=pc?'ALT Linux 10.4':eco?'EcoRouterOS · версия не уточнена':'Eltex vESR 1.34';
   const mode=pc?'оболочка root':context.length?context.join(' → '):/^(configure|show|commit|confirm|write|ping)/.test(cmd)?'исполнительный режим':'глобальная конфигурация';
   const info=[d.name+' · '+identity+' · '+mode,explanation(d,cmd,context)];
-  if(m.kr2)return k2Explain(m,d,cmd,context,info);
+  const reason=krAddressInCommand(m,d,cmd);
+  if(reason)info.push(reason);
+  if(m.kr2)return k2Explain(m,d,cmd,context,info,reason);
   let test=pc?'nmcli device show ens19':'show running-config',issue=pc?'Проверь имя и активацию профиля.':'Проверь уровень CLI и применение изменений.';
   const path=context.concat(cmd).join('|');
   const ips=cmd.match(/\b(?:\d+\.){3}\d+\b/g)||[];
   for(const ip of new Set(ips)){
     const row=m.source.rows.findIndex(r=>r.some(value=>value.split('/')[0]===ip));
     if(row>=0){
+      if(reason&&!cmd.startsWith('ip route '))continue;
       const fields=m.source.rows[row],col=fields.findIndex((value,j)=>j>1&&value===ip);
       info.push(ip+' — строка '+(row+1)+(col>0?', столбец '+(col+1)+' ('+fields[col-1]+')':', префикс участка')+'.');
     }else if(ip===m.source.dns)info.push(ip+' — DNS из вводной части задания.');

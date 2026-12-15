@@ -503,12 +503,36 @@ function krPicker(host,ticket,prep=false,second=false){
   const options=deskSection(controls,'Набор и параметры');
   const inside=document.createElement('div');inside.className='actions';
   inside.append(label,generate,original,minutes);options.append(inside);
+  const training=$('startTraining');
+  const field=(title,element,note)=>{
+    const holder=document.createElement('label');
+    holder.append(title,element);
+    const small=document.createElement('small');small.textContent=note;holder.append(small);
+    controls.insertBefore(holder,options);
+    return small;
+  };
   if(prep){
+    controls.classList.add('prepOptions');
+    field('Вариант задания',variants,'Определяет темы и условия.');
     const mode=document.createElement('select');
     mode.setAttribute('aria-label','Режим обучения');
     mode.add(new Option('С объяснениями','guided'));mode.add(new Option('Самостоятельно','solo'));
-    mode.value=store.studyMode||'guided';controls.insertBefore(mode,options);
-    mode.onchange=()=>{store.studyMode=mode.value;save()};
+    mode.value=store.studyMode||'guided';
+    const note=field('Помощь на стенде',mode,'');
+    const describe=()=>note.textContent=mode.value==='solo'?'План и разбор адресов свёрнуты.':'План и разбор адресов открыты.';
+    describe();
+    mode.onchange=()=>{store.studyMode=mode.value;describe();save()};
+    const timeLabel=document.createElement('label');
+    timeLabel.append('Время на экзамен ',minutes);
+    if(second)minutes.disabled=true;
+    const time=$('examTime');
+    if(time)time.append(timeLabel);
+    const noteSet=document.createElement('small');
+    noteSet.textContent='Меняет адреса, сохраняет вариант. Прогресс у каждого набора свой.';
+    options.after(noteSet);
+    const setBlock=document.createElement('div');setBlock.className='setChoice';
+    controls.append(setBlock);setBlock.append(options,noteSet);
+    generate.textContent='Выбрать случайный набор';
   }
   let imported=false;
   function update(){
@@ -516,7 +540,9 @@ function krPicker(host,ticket,prep=false,second=false){
     original.hidden=second||ticket!==3;
     original.textContent=imported?'Учебные адреса':sourceData?'Личная таблица':'Импорт KR3.json';
     number.disabled=imported;generate.disabled=imported;
-    if(!imported&&!number.checkValidity()||!imported&&!number.value){
+    const invalid=!imported&&(!number.checkValidity()||!number.value);
+    if(prep)for(const b of $('krLessons').querySelectorAll('button'))b.disabled=invalid;
+    if(invalid){
       brief.textContent='Введи целый номер от 1 до 4096.';return false;
     }
     const seed=imported?0:+number.value;
@@ -524,8 +550,11 @@ function krPicker(host,ticket,prep=false,second=false){
     else{if(seed)store.krChoice=seed;store.ticket=ticket}
     save();
     const d=second?k2Data(seed,ticket):krData(seed,ticket);
-    options.querySelector('summary').textContent=(seed?'Набор № '+seed:'Личная таблица')+' · параметры';
-    brief.innerHTML='<details><summary>Таблица адресации</summary>'+krOriginal(d)+'</details>'+krPaper(d,ticket);
+    const saved=second?store.k2sessions?.[ticket+'-'+seed+'-']:seed?store.krSessions?.[ticket+'-'+seed]:store.source;
+    if(prep&&training)training.textContent=saved?'Продолжить тренировку':'Начать тренировку';
+    options.querySelector('summary').textContent=(seed?'Адреса · набор № '+seed:'Личная таблица')+' · изменить';
+    const open=brief.querySelector('details')?.open;
+    brief.innerHTML='<details'+(open?' open':'')+'><summary>Посмотреть исходную таблицу адресов</summary>'+krOriginal(d)+'</details>'+krPaper(d,ticket);
     return true;
   }
   if(second)button(inside,'Случайный вариант',()=>{variants.value=1+Math.floor(Math.random()*10);update()});
@@ -535,7 +564,7 @@ function krPicker(host,ticket,prep=false,second=false){
     if(!update())return;
     $('dialog').close();
     krStart(imported?0:+number.value,i===8,+minutes.value,ticket,second?2:1);
-    if(i<7&&store.view==='source')krExercise(photoModule(),i);
+    if(i<7&&store.view==='source'&&!krTimed())krOpenStep(photoModule(),i);
   },original};
 }
 function krPrep(importNow=false,inPage=false){
@@ -545,6 +574,14 @@ function krPrep(importNow=false,inPage=false){
   if(exam?.finished&&!exam.logged)return button($('krLessons'),'Итоги экзамена',()=>{$('dialog').close();krOpenResult()});
   if(exam&&!exam.finished)return button($('krLessons'),'Продолжить экзамен',()=>{$('dialog').close();krStart(1,true)});
   const second=store.view==='real2';
+  const menu=$('krLessons');
+  menu.innerHTML='<section><h3>Тренировка</h3><div id="practiceStart"></div><p>Без таймера. Настройки сохраняются. Подсказки можно открыть в любой момент.</p></section>'+
+    '<section><h3>Разобрать по шагам</h3><p>Открой нужное место той же тренировки. Вопросы для самопроверки — по желанию.</p><div id="practiceSteps"></div></section>'+
+    '<section><h3>Пробный экзамен</h3><div id="examTime"></div><p>Чистый стенд без подсказок. Таймер запустится сразу. Тренировка сохранится.</p><div id="examStart"></div></section>';
+  button($('practiceStart'),'Начать тренировку',()=>picker.start(7)).id='startTraining';
+  button($('examStart'),'Начать экзамен с таймером',()=>picker.start(8)).id='startTimed';
+  const actions=['Найти устройства и порты','Разобрать условие','Прочитать таблицу адресов','Настроить '+(second?'ПК обеих площадок':'ПК и сервер'),'Выбрать шлюз на '+(second?'PE':'R2'),'Настроить технологии варианта','Проверить связность'];
+  actions.forEach((v,i)=>button($('practiceSteps'),(i+1)+'. '+v,()=>picker.start(i)).dataset.step=i);
   const picker=krPicker($('krSetup'),Number(second?store.k2ticket:store.ticket)||1,true,second);
   if(!second)button($('krSetup'),'Обычная КР № 1 · прежние варианты',()=>navigate('exam')).id='examNav';
   if(exam?.finished&&(exam.course||1)===(second?2:1))button($('krSetup'),'Последний результат',krOpenResult);
@@ -565,7 +602,7 @@ function krPrep(importNow=false,inPage=false){
     button(host,'Открыть архив варианта 3',open);
   }
   if(importNow===true)picker.original.click();
-  krSections.forEach((v,i)=>button($('krLessons'),(i+1)+'. '+v,()=>picker.start(i)));
+
 }
 function krOpenResult(){
   const exam=store.krExam;
@@ -624,7 +661,11 @@ function krIntro(m,d){
 function krControls(task,m,bar){
   bar.className='krActions';
   const more=document.querySelector('.workspaceTools menu');
-  button(more,'Адресный план',()=>krExercise(m,2));
+  button(more,'Адресный план · мои расчёты',()=>{
+    const host=$('workspaceAddresses');
+    host.querySelector('[data-sheet=draft]').click();
+    host.scrollIntoView({block:'nearest'});
+  });
   if(krTimed()){
     $('resetFree')?.remove();
     const clock=document.createElement('b');clock.id='krClock';clock.textContent=timerString(slot().end-Date.now());bar.append(clock);
@@ -656,8 +697,48 @@ function krControls(task,m,bar){
   });
 }
 const krSections=['Схема и порты','Чтение условия','Адресация','Конечные узлы','Маршрутизаторы','Технологии','Диагностика','Полная тренировка','Экзамен'];
-function krExercise(m,i){
-  if(m.kr2)return k2Exercise(m,i);
+// Переход между шагами сохраняет черновик и состояние всех терминалов.
+function krOpenStep(m,i){
+  if(krTimed()||!$('addressGuide'))return;
+  const device=(m.kr2?['HQ','PC-HQ','HQ','PC-BR','PE','HQ','PC-HQ']:['R2','PC1','PC1','PC1','R2','R1','PC1'])[i];
+  const text=[
+    m.kr2?'Проследи путь от PC-HQ через HQ, PE и BR к PC-BR. Сверь имена портов с таблицей.':'Найди общую LAN и обе линии к R2. Сравни порты R2 на схеме с таблицей.',
+    'Прочитай условие ниже. Отдели готовую часть сети ISP от того, что предстоит настроить.',
+    'Нажми на IP в исходной таблице. Запиши результат в «Мои расчёты». «Факт» показывает применённые настройки.',
+    m.kr2?'Сравни адрес PC-BR и шлюз в LAN-BR. Затем повтори для PC-HQ.':m.features.ha?'Получи адрес PC1 через DHCP. Для сервера задай статический адрес.':'Настрой PC1 и сервер. У них разные IP, но общие шлюз и DNS.',
+    'Найди порт '+device+' в сторону ISP. Какой адрес принадлежит самому '+device+', а какой нужен для выхода в интернет?',
+    'Сверь технологии варианта с условием. В плане устройства проверь, какие пункты ещё не выполнены.',
+    'Сначала проверь связь со своим шлюзом, затем с удалённым узлом. Открой «Чекер» и разбери пропущенные пункты.'
+  ][i];
+  $('krStep')?.remove();
+  const guide=$('addressGuide'),task=guide.parentElement;
+  const step=deskSection(task,'Шаг '+(i+1)+' из 7 · '+krSections[i],true);
+  step.id='krStep';guide.before(step);
+  const note=document.createElement('p');note.textContent=text;step.append(note);
+  const quiz=document.createElement('div');quiz.hidden=true;quiz.id='stepQuiz';
+  const check=button(step,'Проверить себя',()=>{
+    quiz.hidden=!quiz.hidden;
+    check.setAttribute('aria-expanded',String(!quiz.hidden));
+    check.textContent=quiz.hidden?'Проверить себя':'Скрыть вопросы';
+    if(!quiz.hidden&&!quiz.childElementCount)krExercise(m,i,quiz);
+    if(!quiz.hidden)quiz.querySelector('input')?.focus({preventScroll:true});
+  });
+  check.id='stepCheck';check.setAttribute('aria-expanded','false');check.setAttribute('aria-controls',quiz.id);
+  if(i<6)button(step,'Следующий шаг →',()=>krOpenStep(m,i+1));
+  button(step,'Убрать шаг',()=>step.remove());
+  step.append(quiz);
+  if(current().name!==device)pickDevice(device);
+  guide.open=[0,2,3,4].includes(i)&&store.studyMode!=='solo';
+  $('devicePlan').open=i!==1&&store.studyMode!=='solo';
+  if(i===2||i===4){
+    $('workspaceAddresses').querySelector('[data-sheet=source]').click();
+    guide.selectCard(i===4?8:m.kr2?3:0);
+    guide.mark(true);
+  }
+  task.scrollTop=0;
+}
+function krExercise(m,i,inline){
+  if(m.kr2)return k2Exercise(m,i,inline);
   const r=m.source.rows,draft=slot().calculations||={},exam=krTimed();
   const topics=[
     ['Найди общий сегмент PC1 и сервера, затем проследи обе линии через R2 к ISP. Условное обозначение e на схеме и физический ge в модели могут различаться.',
@@ -700,23 +781,27 @@ function krExercise(m,i){
   const fields=i===2?m.rows.slice(0,9).map(([name,p],j)=>[name+' · '+p,krIP(m,j),'Проверь строку узла и префикс сети.','ip'+j]).concat([
     ['Шлюз PC1 и сервера',r[0][3],'Найди общий шлюз пары.','gw'],['Следующий узел R2 → ISP',r[8][3],'Сосед на внешней линии.','hop']]):questions;
   const control=(name,j)=>'<label>'+esc(name)+' <input autocomplete="off" data-kr-answer="'+j+'" value="'+esc(draft[fields[j][3]||'q'+i+j]||'')+'"></label>';
-  dial(krSections[i]+' · '+krTitle(),'<p>'+esc(intro)+'</p>'+
+  const fieldsHtml='<div class="krFields">'+fields.map(([name],j)=>control(name,j)).join('')+'</div><p class="krFeedback" role="status">Черновик сохраняется локально.</p>';
+  if(inline)inline.innerHTML=fieldsHtml;
+  else dial(krSections[i]+' · '+krTitle(),'<p>'+esc(intro)+'</p>'+
     (i===1?krPaper(m.source,m.ticket):'')+
     (i===2?krOriginal(m.source):'')+
-    '<div class="krFields">'+fields.map(([name],j)=>control(name,j)).join('')+'</div><p id="krFeedback" role="status">Черновик сохраняется локально.</p>',[['К стенду']]);
-  const inputs=[...document.querySelectorAll('[data-kr-answer]')];
+    fieldsHtml,[['К стенду']]);
+  const area=inline||$('dialogBody');
+  const inputs=[...area.querySelectorAll('[data-kr-answer]')];
   inputs.forEach((v,j)=>v.oninput=()=>{draft[fields[j][3]||'q'+i+j]=v.value;v.removeAttribute('aria-invalid');save();refreshParameters(m)});
   if(exam)return;
   slot().lesson=i;save();
-  const bar=$('dialogBody').lastChild;
+  const bar=inline||$('dialogBody').lastChild;
   button(bar,'Сверить',()=>{
     const faults=[];
     inputs.forEach((v,j)=>{
       const ok=v.value.trim().toLowerCase()===fields[j][1].toLowerCase();
       v.setAttribute('aria-invalid',String(!ok));if(!ok)faults.push(fields[j][2]);
     });
-    $('krFeedback').textContent=faults.length?'Верно '+(fields.length-faults.length)+' из '+fields.length+'. '+faults[0]:'Верно. Теперь проверь это на стенде.';
+    area.querySelector('.krFeedback').textContent=faults.length?'Верно '+(fields.length-faults.length)+' из '+fields.length+'. '+faults[0]:'Верно. Теперь проверь это на стенде.';
   });
+  if(inline)return;
   for(const name of ([[],[],[],['Srv-DMZ','PC1'],['R1','R3','R2'],['R1','R3'],['R2','PC1']][i]))
     button(bar,'Настроить '+name,()=>{$('dialog').close();pickDevice(name)});
   if(i<6)button(bar,'Далее → '+krSections[i+1],()=>{$('dialog').close();krExercise(m,i+1)});

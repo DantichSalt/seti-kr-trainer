@@ -16,9 +16,15 @@
    const v=q('[aria-label="Вариант подготовки"]');
    v.value=t;v.onchange();
    const seed=q('#krSetup input[type=number]');seed.value=t*401;seed.oninput();
-   $('krLessons').children[7].click();
+   $('startTraining').click();
    const m=moduleNow();
    assert(m.kr2&&m.ticket===t&&m.source.seed===t*401&&m.links.length===11&&m.diagram.nodes.length===12,'Граф '+t);
+   const sourceRows=q('#workspaceAddresses tbody').rows;
+   m.rows.forEach(([name,port,cidr,,gw],i)=>{
+    sourceRows[i].cells[3].querySelector('button').click();
+    const why=q('#addressGuide div').textContent;
+    assert(why.includes(cidr)&&why.includes('Строка '+(i+1)+' ·')&&(!gw||why.includes(gw))&&!/undefined|NaN/.test(why),'Строка '+t+' '+i);
+   });
    for(const d of m.devices){
     pickDevice(d.name);$('hint').click();q('.coachHint button').click();q('.coachCmd button').click();
     copied='';q('.commandTools button').click();
@@ -57,9 +63,9 @@
    }
    navigate('wiki');krStart(t*401,false,180,t,2);
    assert(krReport(moduleNow()).every(r=>r[1]==='✓'),'Восстановление '+t);
-   navigate('real2');$('krLessons').children[8].click();
+   navigate('real2');$('startTimed').click();
    const exam=store.krExam;
-   assert(exam.end-Date.now()>10795000&&!$('hint')&&!q('.coachCmd')&&!q('.cmdSolution')&&!$('devicePlan'),'Экзамен '+t);
+   assert(exam.end-Date.now()>10795000&&!$('hint')&&!q('.coachCmd')&&!q('.cmdSolution')&&!$('devicePlan')&&!$('addressGuide')&&!q('.explainIP'),'Экзамен '+t);
    navigate('home');navigate('real2');$('krLessons').firstElementChild.click();
    assert(exam===store.krExam&&krTimed(),'Таймер '+t);
    if(t%2){$('finish').click();[...document.querySelectorAll('#dialog button')].find(x=>x.textContent==='Сдать').click()}
@@ -78,7 +84,7 @@
    assert(krReport(m).every(r=>r[1]==='✓'),'Исправление '+i);
   }
   krStart(1,false,180,1,2,'0:solo:PC-HQ');
-  assert(!$('hint')&&!q('.coachCmd'),'Самостоятельно');
+  assert(!$('hint')&&!q('.coachCmd')&&!$('addressGuide')&&!q('.explainIP'),'Самостоятельно');
   assert(!errors.length,errors.join(', '));
   return 'OK · 640 наборов, 10 вариантов, 50 блоков, '+commands+' команд, '+diagnostics+' проверок, '+faults+' пропусков, 15 ремонтов, 10 сдач';
  }catch(e){return String(e)+' '+e.stack+' '+errors.join(', ')}

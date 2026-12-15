@@ -456,11 +456,11 @@ function k2Origin(m,cmd){
     return ip+' — '+(ip===k2host(c)?'адрес':'сеть после обнуления битов хоста')+' из строки '+(i+1)+' · '+n+' '+p+' · '+seg+' '+c+'.';
   }).join(' ');
 }
-function k2Explain(m,d,cmd,context,info){
+function k2Explain(m,d,cmd,context,info,reason){
   const p=m.plans[d.name],g=p.groups.find(g=>g.entries.some(e=>e.key===path(context,cmd)))||p.groups.find(g=>g.verify===cmd);
-  info.push(k2Origin(m,cmd));
+  if(!reason||cmd.startsWith('ip route '))info.push(k2Origin(m,cmd));
   const port=context.concat(cmd).find(x=>/^(interface |port ge|tunnel |bridge )/.test(x));
-  if(port){
+  if(port&&!reason){
     const p=port.replace(/^(interface |port )/,'').replace('gigabitethernet ','gi').replace(/^e(\d)$/,'ge$1').replace(/^loopback 1$/,'lo1').replace(/^tunnel (\w+) (\d+)$/,'$1$2');
     const r=m.rows.find(a=>a[0]===d.name&&a[1]===p);
     if(r)info.push(p+' · '+r[3]+' · '+r[2]+(r[4]?' · сосед '+r[4]:'')+'. '+({'24':'В этой LAN или WAN первые 24 бита задают сеть.','30':'Пара на /30 использует два адреса между адресом сети и broadcast.','32':'/32 описывает ровно один узел.','29':'Три участника mGRE требуют больше двух доступных адресов.'})[r[2].split('/')[1]]);
@@ -471,19 +471,29 @@ function k2Explain(m,d,cmd,context,info){
   if(cmd.includes('bfd')&&m.source.bfd)info.push('Интервалы указаны в мс. При симметричных таймерах ориентир обнаружения отказа — '+m.source.bfd.ms*m.source.bfd.mult+' мс. Модель не измеряет время.');
   return info.filter(Boolean).join('\n');
 }
-function k2Exercise(m,i){
+function k2Exercise(m,i,inline){
   const s=m.source;
   if(krTimed())return dial('Адресный план',k2Table(s),[['Закрыть']]);
   const [q,a,why]=[
-    ['Как называется участок между HQ и PE?','HQ-PE','Смотри жёлтый L2-сегмент между двумя маршрутизаторами.'],
+    ['Как называется участок между HQ и PE?','HQ-PE','Сравни графу «Участок» в строках 4 и 7.'],
     ['Сколько минут выделено на вариант?','180','Первые 15–20 минут выдели на адресацию.'],
     ['Какой адрес сети у интерфейса HQ в сторону PE? Укажи с префиксом.',networkOf(s.rows[3][2]),'У /30 два бита под узлы. Обнули их и оставь длину префикса.'],['Какой шлюз выберет PC-BR?',s.ip[4],'Это порт BR в LAN-BR, он находится в одной подсети с ПК.'],
-    ['Какой next-hop у PE по умолчанию?',s.isp,'Шлюз задан на фото со стороны ISP.'],
+    ['На какой IP соседа PE отправляет пакеты, если более точного маршрута нет?',s.isp,'Сравни шлюз в строке 9 с адресом ISP в строке 10. Укажи только IP без /24.'],
     s.f.bgp?['Какой IP использовать как источник BGP на HQ?',s.lo[0],'Используй постоянный адрес loopback HQ.']:['Какой адрес у соседа HQ внутри туннеля?',s.overlay[s.f.dm?0:1],'Используй внутренний адрес второго конца, у Spoke это Hub.'],
     ['Какой адрес с PC-HQ проверить до удалённой LAN?',s.ip[2],'Пинг собственного шлюза отделяет проблему LAN от проблемы транзита.']
   ][i];
-  dial(krSections[i],'<p>'+q+'</p><input id="k2Answer" autocomplete="off"><button id="k2Check">Проверить</button><p role="status" id="k2Reason"></p>',[['К терминалу']]);
-  $('k2Check').onclick=()=>$('k2Reason').textContent=($('k2Answer').value.trim().toUpperCase()===a?'Верно. ':'Проверь ещё раз. ')+why;
+  const html='<label>'+esc(q)+' <input autocomplete="off"></label><button>Проверить</button><p role="status"></p>';
+  if(inline)inline.innerHTML=html;
+  else dial(krSections[i],html,[['К терминалу']]);
+  const area=inline||$('dialogBody'),input=area.querySelector('input');
+  const check=area.querySelector('button');
+  check.onclick=()=>{
+    const ok=input.value.trim().toUpperCase()===a;
+    input.setAttribute('aria-invalid',String(!ok));
+    area.querySelector('[role=status]').textContent=(ok?'Верно. ':'Проверь ещё раз. ')+why;
+  };
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check.click()}};
+
 }
 
 
