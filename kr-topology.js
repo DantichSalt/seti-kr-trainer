@@ -174,7 +174,7 @@ function krSlot(){
 }
 function krReset(){
   if(krTimed())return;
-  Object.assign(krSlot(),fresh(),{sel:'source',calculations:{},ports:null});
+  Object.assign(krSlot(),fresh(),{sel:'source',calculations:{},subnetWork:{},ports:null});
   sourceModel=null;packetTrace=null;
 }
 const krRefs=[0,0,0,3,0,4,3,4,8,8];
@@ -302,7 +302,9 @@ function krComparable(cfg){
     key=key.replace(/\|match protocol(?:-id)? (0x[\da-f]+|\d+)$/i,(_,id)=>
       '|match protocol '+({1:'icmp',6:'tcp',17:'udp',47:'gre',89:'ospf',112:'vrrp'}[Number(id)]||id))
       .replace('|vrrp 3|priority track ','|vrrp priority track ')
-      .replace(/(\|network [\d.]+) 0\.0\.0\.3 area /,'$1/30 area ')
+      // EcoRouter допускает CIDR и wildcard. Не меняем область или исходный running.
+      .replace(/(\|network )([\d.]+) 0\.0\.0\.(0|3|255) area /,(_,prefix,ip,wildcard)=>
+        prefix+networkOf(ip+'/'+({0:32,3:30,255:24}[wildcard]))+' area ')
       .replace(/(\|network \S+ area |\|area )([01])(?= virtual-link |$)/,'$10.0.0.$2');
     out[key]=on;
   }
@@ -460,6 +462,8 @@ function krStart(seed=1,timed=false,minutes=80,ticket=Number(store.ticket)||1,co
   }
   if(!seed&&!sourceData)return krImport(()=>krStart(0,timed,minutes,ticket));
   try{course===2?k2Data(seed,ticket):krData(seed,ticket)}catch(e){return dial('Таблица не загружена',esc(e.message),[['Закрыть']])}
+  // После прямой вставки закрытый диалог мог всё ещё содержать прошлое решение.
+  if(timed){$('dialog').close();$('dialogBody').replaceChildren()}
   store.krMode=timed?'exam':'practice';store.krSeed=seed;store.krTicket=ticket;
   store.krCourse=course;store.krDrill=timed?'':drill;
   if(course===2)store.k2ticket=ticket;else store.ticket=ticket;
@@ -698,6 +702,7 @@ function krControls(task,m,bar){
     return;
   }
   if(m.drill?.mode!=='solo')button(bar,'Подсказка',()=>{}).id='hint';
+  button(bar,'Расчёт IP',()=>$('addressPractice')?.start()).id='startMath';
   button(bar,'Варианты',()=>navigate(m.kr2?'real2':'real'));
   button(more,'Упражнения',()=>dial('Упражнения · '+krTitle(),'',[
     ...krSections.slice(0,7).map((name,i)=>[(i+1)+'. '+name,()=>krExercise(m,i)]),

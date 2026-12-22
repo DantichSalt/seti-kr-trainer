@@ -760,3 +760,14 @@ footer{color:#191919}
 
 #saveWarning{padding:6px 10px;background:#fff2b0;color:#361800;border:2px solid #884800;font:14px/1.35 Arial}
 #saveWarning[hidden]{display:none}
+
+#addressPractice,#packetSteps{font:14px/1.35 Arial;background:var(--paper);color:var(--ink);overflow-wrap:anywhere}
+#addressPractice summary,#packetSteps summary{font-weight:bold;cursor:pointer;color:var(--accent)}
+#addressPractice select{width:100%;margin:5px 0}
+#addressPractice label{display:grid;grid-template-columns:1fr minmax(110px,45%);align-items:center;gap:4px;margin:3px 0}
+#addressPractice input{min-width:0;font:14px monospace}
+#addressPractice input[aria-invalid=true]{outline:2px solid #c54826;outline-offset:-2px}
+#addressPractice button{margin:4px 3px 0 0}
+#addressPractice p,#packetSteps p{margin:5px 0}
+#packetSteps ol{margin:6px 0;padding-left:22px}
+#packetSteps li{padding:3px 0;border-bottom:1px dotted currentColor}

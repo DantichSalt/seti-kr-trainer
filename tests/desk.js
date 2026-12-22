@@ -102,6 +102,15 @@
         }
         $('stepCheck').click();
         assert(!$('dialog').open&&q('#stepQuiz input')&&!$('stepQuiz').hidden,'Встроенная проверка '+section+i);
+        if(i===2){
+          $('startMath').click();
+          assert($('addressPractice').open&&!$('addressGuide').open&&q('#addressPractice form div').hidden,'Расчёт без решения');
+          layout();
+          $('showPacket').click();
+          assert($('packetSteps').open&&$('packetSteps').textContent.includes('ping'),'Начало диагностики');
+          layout();
+          $('packetSteps').open=false;$('addressPractice').open=false;
+        }
         if(i===2&&section==='real'){
           q('button[data-sheet=draft]').click();
           const answer=q('#stepQuiz [data-answer-key=ip0]'),cell=q('[data-draft=ip0]');

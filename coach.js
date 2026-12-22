@@ -38,7 +38,7 @@ function pendingCommand(plan){
   const cfg=m.kr2?k2Comparable(m,d,s.candidate):m.source?krComparable(s.candidate):s.candidate;
   const diag=()=>m.source?checks.find(c=>!s.seen[c]):d.checks.find(c=>!s.seen[c.cmd])?.cmd;
   if(pc){
-    if(!s.hostName||m.source&&s.hostName!==d.name)return lines[0];
+    if(!s.hostName||m.source&&s.hostName.toLowerCase()!==d.name.toLowerCase())return lines[0];
     if(!s.profileName)return lines[1];
     const p=s.pcOptions||{},want=lines[1],name=s.profileName;
     if(want&&/nmcli con add/.test(want)){
@@ -148,7 +148,7 @@ function portAndAddress(plan,cmd,ctx){
 }
 function coachText(plan,cmd,ctx){
   const {m,d,summary}=plan;
-  if(m.kr2&&cmd)return commandLesson(m,d,cmd,ctx);
+  if(m.source&&cmd)return commandLesson(m,d,cmd,ctx);
   if(!cmd){
     const pending=!plan.lab&&deviceSteps(m,d).find(a=>!a.ok);
     return pending?'Следующая проверка — '+pending.name+'. Сверь рабочую конфигурацию и состояние соседнего устройства.':
@@ -175,27 +175,27 @@ function commandRows(plan,lines){
   return lines.map(raw=>{
     const cmd=raw.trim(),ctx=stack.slice();
     const entry=plan.entries.find(o=>o.key===path(ctx,cmd));
-    if(cmd==='exit'||cmd==='exit-address-family')stack.pop();
+    if(cmd==='exit'||cmd==='exit-address-family'||cmd==='exit-vpws-neighbor')stack.pop();
     else if(cmd==='end')stack=[];
     else if(entry?.branch)stack.push(cmd);
-    else if(plan.lab&&/^(interface |port ge|router |security zone(?:-pair)? |rule |nat source$|ruleset |service-instance |object-group |vrrp |policy-map |class-map |route-map |tunnel |address-family |ip dhcp-server pool )/.test(cmd))stack.push(cmd);
+    else if(plan.lab&&/^(ip access-list |ip sla-profile |ip vrf [^ ]+$|bridge \d+$|security (?:ike|ipsec) (?:gateway|proposal|policy|vpn|keyring) |neighbor [\d.]+$|area [\d.]+$|l2vpn-vpws |interface |port ge|router |security zone(?:-pair)? |rule |nat source$|ruleset |service-instance |object-group |vrrp |policy-map |class-map |route-map |tunnel |address-family |ip dhcp-server pool )/.test(cmd))stack.push(cmd);
     return {cmd,ctx};
   });
 }
 function breakdown(plan,lines){
   const {m,d}=plan;
   return commandRows(plan,lines).map(({cmd,ctx},i)=>{
-    const mode=d.os==='ALT Linux'?'оболочка root':ctx.join(' → ')||(/^(?:show|configure|commit|confirm|write|ping)/.test(cmd)?'исполнительный режим':'глобальная конфигурация');
+    const mode=d.os==='Wireshark'?'фильтр отображения':!d.os?'проверь платформу по условию':d.os==='Linux'||d.os==='ALT Linux'?'оболочка Linux':ctx.join(' → ')||(/^(?:show|configure|commit|confirm|write|ping)/.test(cmd)?'исполнительный режим':'глобальная конфигурация');
     const notes=m.source?'':portAndAddress(plan,cmd,ctx);
     const reason=m.source?commandLesson(m,d,cmd,ctx):explanation(d,cmd,ctx);
     const more=plan.lab?(reason||notes?'':plan.summary):!m.source&&/^(?:ip address|match|rule |security zone-pair|network |nmcli|bfd|vrrp |ip route)/.test(cmd)?parameterGuide(d,cmd):'';
-    const page=plan.lab?'':docLink(d,cmd,ctx);
+    const page=docLink(d,cmd,ctx,plan.lab);
     const compare=!plan.lab&&!m.source&&!m.unified&&i===0&&lines===plan.lines?comparison(m.id):'';
     const next=lines[i+1]?.trim();
     const test=commandCheck(plan,cmd,ctx,next);
     return '<div class="cmdcard"><code>'+esc(cmd)+'</code>'+
       (m.source?'':'<small>'+esc(d.name+' · '+d.os+' · '+mode)+'</small>')+
-      [...new Set([reason,notes,more,test].filter(Boolean))].map(s=>'<p>'+esc(s)+'</p>').join('')+page+compare+'</div>';
+      [...new Set([reason,notes,more,commandCondition(plan,cmd,ctx),test].filter(Boolean))].map(s=>'<p>'+esc(s)+'</p>').join('')+page+compare+'</div>';
   }).join('');
 }
 function commandCheck(plan,cmd,ctx,next){
@@ -203,7 +203,7 @@ function commandCheck(plan,cmd,ctx,next){
   if(cmd==='end')return 'После выхода проверь приглашение '+plan.d.name+'#'+(next?' и выполни '+next:'')+'.';
   if(/^security zone /.test(cmd))return 'Проверь, что у порта и в политике одно и то же имя зоны. Пустая зона трафик не обработает.';
   if(/^security zone-pair /.test(cmd))return 'Первой указывается зона входа. Для пакета самому маршрутизатору получатель — self.';
-  if(/^rule /.test(cmd))return 'Номер '+words(cmd)[1]+' задаёт место правила в «'+ctx.at(-1)+'». Бери его из условия, а при свободном выборе сохрани порядок. Более раннее совпадение может перехватить пакет.';
+  if(/^rule /.test(cmd))return 'Номер '+words(cmd)[1]+' задаёт место правила в «'+(ctx.at(-1)||'текущем списке')+'». Бери его из условия, а при свободном выборе сохрани порядок. Более раннее совпадение может перехватить пакет.';
   if(cmd.startsWith('match '))return 'Сверь направление и условие с пакетом до трансляции. Проверь счётчик нужного правила после трафика.';
   if(/^ip address /.test(cmd)&&!plan.m.source)return 'Сравни адрес с таблицей, длину префикса — с сетью на другом конце. Проверь связь с соседом после применения.';
   if(/^interface /.test(cmd))return 'Сверь номер порта перед вводом'+(next?' «'+next+'»':' параметров')+'. Настройка другого порта не поднимет эту линию.';
@@ -307,7 +307,7 @@ function mountCoach(launch,right,left,provide){
     const {plan,cmd,ctx=[],mode}=provide();
     title(hint).textContent='Подсказка · '+plan.d.name;
     title(command).textContent=mode.startsWith(plan.d.name)?mode:plan.d.name+' · '+mode;
-    info.textContent=coachText(plan,cmd,ctx);
+    info.textContent=[coachText(plan,cmd,ctx),cmd&&commandCondition(plan,cmd,ctx)].filter(Boolean).join(' ');
     line.textContent=cmd||(plan.lab?'Блок выполнен':'Сверь итоговые проверки');
     showList.onclick=()=>commandWindow(plan);
   };
@@ -346,14 +346,25 @@ function workspaceCoach(m,task,terminal){
 
 
 // В ЛР хранится позиция в блоке методички, а не конфигурация симулятора.
+function labPlatform(name,text,no){
+  if(no===7&&/^show ip access-list sub-fin/m.test(text))return 'Eltex vESR';
+  if(no===8&&/^show (version|ip route vrf)/m.test(text))return /На R2 /.test(name)?'EcoRouter':'Eltex vESR';
+  if(/wireshark|display filt/i.test(name)||/^(ip\.(addr|src|proto|dsfield)|icmp\.|tcp\.port|udp\.|(?:esp|icmp|bfd|gre)(?: &&|$))/m.test(text))return 'Wireshark';
+  if(/nmcli|hostnamectl/.test(text))return 'ALT Linux';
+  if(/^(ADDR=|GW=|PROFILE=|iperf3 |trace(?:path|route) |curl |nc |python3 |mkdir |echo |ping -)/m.test(text))return 'Linux';
+  if(/EcoRouter|ECO-|configure terminal|service-instance/i.test(name+' '+text))return 'EcoRouter';
+  if(/gigabitethernet|vESR|Eltex|^commit$|^security (ike|zone)|^ping [\d.]+ packets /mi.test(name+'\n'+text))return 'Eltex vESR';
+  if(/^show (ip ospf neighbor$|ip bgp|bfd session|port$|mpls l2-circuit|subscriber-map|pppoe-profile)/m.test(text))return 'EcoRouter';
+  if(/^show (ip ospf neighbors|bfd neighbors|bgp ipv4|bgp neighbors|ip sla |ip nhrp|tracks?\b|ip firewall|ip dhcp|tunnels |security (ike|ipsec))/m.test(text))return 'Eltex vESR';
+  if([12,13].includes(no)&&/^show vrrp/m.test(text))return 'Eltex vESR';
+  return '';
+}
 function labCoach(tools,pre,box,lines,name,part,ref,no,visibility=[]){
   const area=document.createElement('div');area.className='labHelp';
   const launch=button(tools,'Подсказка',()=>{});
   const left=document.createElement('div'),right=document.createElement('div');
   area.append(left,right);tools.append(area);
-  const os=/nmcli|hostnamectl/.test(pre.textContent)?'ALT Linux':
-    /EcoRouter|ECO-|configure terminal|service-instance/i.test(name+' '+pre.textContent)?'EcoRouter':
-    /gigabitethernet|vESR|Eltex|^commit$/mi.test(name+' '+pre.textContent)?'Eltex vESR':'';
+  const os=labPlatform(name,pre.textContent,no);
   const rows=(ref?.nodes||[]).flatMap(n=>(n.details||n.ports||[]).map(([p,v])=>[n.id,p,v]));
   const diagnostic=c=>/^(?:show |ping |traceroute |tracepath |iperf3 |curl |nc |clear |ip (?:route|addr|a)$|nmcli (?:-f \S+ )?(?:device|con(?:nection)?) (?:show|status))/.test(c);
   const checks=lines.filter(diagnostic),config=lines.filter(c=>!diagnostic(c));
@@ -372,4 +383,137 @@ function labCoach(tools,pre,box,lines,name,part,ref,no,visibility=[]){
   }
   panels.refresh();
   box.refreshCoach=panels.refresh;
+}
+
+// Условие применения имеет смысл вместе с командой и её родительским режимом.
+function commandCondition(plan,cmd,ctx){
+  const {m,d}=plan,scope=ctx.concat(cmd).join('|'),f=m.kr2?m.source.f:m.features||{};
+  if(/^(end|exit|exit-address-family)$/.test(cmd)||d.os==='Wireshark')return '';
+  if(d.os==='EcoRouter'&&/^(configure|configure terminal)$/.test(cmd))return 'Из режима администрирования переходи в настройку через configure terminal. В примерах MPLS также встречается сокращение configure. У vESR своя последовательность применения изменений.';
+  if(/^hostnamectl set-hostname /.test(cmd))return 'Настраивается имя ПК. Оно не меняет имя профиля или адрес интерфейса. Для статического имени Linux используй строчные буквы и проверь hostnamectl.';
+  if(/^(?:no )?ip firewall disable$/.test(cmd)&&d.os==='Eltex vESR'){
+    const where=ctx.length?'на '+ctx.at(-1):'глобально';
+    return cmd.startsWith('no ')?'Двойное отрицание включает фильтрацию '+where+'. Сначала проверь назначение зон и правила к self, затем транзит.':
+      'Фильтрация отключается '+where+'. Применяй только там, где это допускает задание. На порту с обязательной проверкой зон отключение нарушит условие.';
+  }
+  if(/^match destination-port object-group CTRL$/.test(cmd)&&m.kr2)return f.vti?
+    'Здесь разрешены UDP 500 и 4500 для IKE и NAT-T. Это не порты BFD. Для ESP без UDP проверяй отдельное правило.':
+    f.bfdO?'На этом транзите BFD контролирует один переход. Для управляющих пакетов нужен UDP 3784.':
+    'BFD между loopback работает в несколько переходов. Для управляющих пакетов нужен UDP 4784.';
+  if(/^nmcli con add /.test(cmd))return cmd.includes('method auto')?
+    'Адрес выдаёт DHCP. Не задавай одновременно статический адрес из таблицы. После активации проверь аренду.':
+    'Это статический профиль. Если такой профиль уже есть, сначала проверь его имя. Для изменения существующего профиля используется modify.';
+  if(/^nmcli con up /.test(cmd))return 'Активация нужна после создания или правки профиля. Одно сохранение профиля не заменяет проверку активного соединения.';
+  if(/^(commit|confirm)$/.test(cmd))return cmd==='commit'?'На vESR проверь кандидата перед применением. EcoRouter применяет изменения по мере ввода.':'Подтверждай применённые изменения после проверки связности. Это не команда сохранения EcoRouter.';
+  if(/^write( memory)?$/.test(cmd))return 'На EcoRouter переносит текущую конфигурацию в стартовую. Связность можно проверить и до записи.';
+  if(/^(connect ip interface|encapsulation untagged|service-instance )/.test(cmd))return 'Для этого нетегированного участка EcoRouter связывает сервис порта с логическим интерфейсом. Для тегированного участка сначала проверь VLAN и условие инкапсуляции.';
+  if(/^ip route 0\.0\.0\.0\/0 /.test(cmd))return 'Этот путь используется, когда нет более точного маршрута. Для доступа к соседу в своей подсети default не нужен.'+(cmd.endsWith(' bfd')?' Здесь маршрут должен зависеть от BFD. Проверь сессию на обоих концах.':'');
+  if(/^ip route .*\/32 /.test(cmd))return 'Маршрут к одному удалённому адресу. Если до него уже есть рабочий путь через IGP, дополнительный статический маршрут может изменить выбор пути.';
+  if(/virtual-link/.test(scope))return 'Нужен при разрыве backbone. В качестве соседа указывают Router ID другого ABR. Транзитная область не должна быть Stub или NSSA.';
+  if(/^ip bfd (min-tx-interval|min-rx-interval|multiplier) /.test(cmd)){
+    const purpose=cmd.includes('multiplier')?'Множитель участвует в расчёте времени обнаружения отказа.':cmd.includes('min-tx')?'Желаемый минимальный интервал отправки, в миллисекундах.':'Минимальный интервал приёма, который узел запрашивает у соседа, в миллисекундах.';
+    return purpose+(ctx.length?' Сейчас меняется настройка выбранного интерфейса.':' Параметр глобальный. Не переноси его на порт только потому, что через этот порт достижим сосед.')+' Состояние Up само по себе не подтверждает, что интервалы совпали с условием.';
+  }
+  if(/bfd all-interfaces/.test(cmd))return 'Привязка EcoRouter к OSPF действует на интерфейсы процесса. Для статического маршрута или BGP нужна другая привязка.';
+  if(/fall-over bfd|bfd multihop-peer/.test(cmd))return 'Здесь контролируется доступность BGP-соседа. Для loopback проверь путь в обе стороны. Сессия на физическом линке проверяет другую пару адресов.';
+  if(/bfd session |ip bfd neighbor /.test(cmd))return 'Оба адреса относятся к одному транзиту. Проверь местную и удалённую сторону. Создание сессии само по себе не привязывает к ней маршрут.';
+  if(/ebgp-multihop/.test(cmd))return 'Для eBGP между loopback в этом примере разрешены два перехода. Для прямого соседства на адресах одного линка эта настройка обычно не нужна. В iBGP её не переносят.';
+  if(/update-source/.test(cmd))return 'Удалённая сторона ждёт соединение именно от этого источника. До установления BGP оба loopback должны быть достижимы независимо от анонсов этого сеанса.';
+  if(/route-reflector-client|client-to-client reflection|bgp cluster-id/.test(cmd))return 'Эта настройка относится к отражателю iBGP. На клиенте и на обычном eBGP-соседе её не повторяют.';
+  if(/^network /.test(cmd)&&/router bgp/.test(scope))return 'Анонс префикса и установка сессии проверяются отдельно. Сопоставь локальную сеть, маску и полученные соседом маршруты.';
+  if(/^network /.test(cmd)&&/router ospf/.test(scope))return 'Здесь выбираются интерфейсы OSPF по адресу и области. Это не объявление network в BGP.';
+  if(/^ip ospf/.test(cmd)&&m.kr2)return f.under?'OSPF обеспечивает транспорт между маршрутизаторами. Потеря маршрута до loopback может нарушить BGP.':'OSPF работает поверх туннеля. Путь до внешней точки должен существовать до появления соседства.';
+  if(/^vrrp priority track/.test(cmd))return 'Понижение приоритета должно сделать резервный узел предпочтительнее. В варианте без Track потеря внешнего порта сама по себе может не переключить VIP.';
+  if(/^security zone-pair /.test(cmd))return cmd.endsWith(' self')?'Эта пара нужна для трафика к самому маршрутизатору. Пакеты через него проверяй в паре входной и выходной зон.':'Здесь проверяется транзит. Успешный ping собственного адреса маршрутизатора не доказывает, что открыта пересылка.';
+  if(/source-nat/.test(cmd))return 'Трансляция не разрешает трафик сама по себе. Для отдельного пула проверь обратный маршрут к нему на вышестоящем узле.';
+  if(/^ike establish-tunnel route$/.test(cmd))return 'В режиме IKE согласование запускается подходящим трафиком. После применения отправь пакет между защищаемыми адресами и проверь состояние VPN. Наличие конфигурации ещё не доказывает создание SA.';
+  if(/^mode (?:route|policy)-based$/.test(cmd))return cmd.includes('route-based')?
+    'Маршрут определяет, какой трафик попадёт в VTI. Удали из расчёта сам туннель и проверь, останется ли путь до его внешней точки.':
+    'Здесь трафик выбирают селекторы. Сверь сети, направление и протокол на обеих сторонах.';
+  if(m.kr2&&/^(local|remote) network /.test(cmd)&&/security ike gateway/.test(scope)){
+    if(f.dm)return cmd.endsWith(' any')?'Динамический участник заранее неизвестен. Для фиксированного Hub на Spoke проверь отдельную привязку.':'Выбираем GRE между внешними адресами участников. Не подставляй сюда внутреннюю сеть mGRE или сеть ПК.';
+    const own=d.name==='HQ'?0:1,local=cmd.startsWith('local');
+    return 'На '+d.name+' это '+(local?'своя LAN':'LAN второй площадки')+' '+m.source.lan[local?own:1-own]+'. На другом конце эта сеть должна стоять в '+(local?'remote':'local')+' network. Адрес внешнего порта задаётся отдельно.';
+  }
+  if(/bind-interface vti/.test(cmd))return 'Здесь VPN привязан к VTI. При policy-based VPN трафик выбирают селекторы локальной и удалённой сетей.';
+  if(/ip nhrp (nhs|shortcut|redirect)/.test(cmd))return /redirect/.test(cmd)?'На Hub перенаправление помогает Spoke найти более прямой путь.':'На Spoke проверь регистрацию на Hub. У обычного двухточечного GRE нет каталога NHRP.';
+  if(/^ip nhrp ipsec /.test(cmd))return cmd.endsWith(' static')?
+    'Статическая привязка нужна на Spoke для связи с известным NHRP-сервером. Сверь имя VPN и адрес Hub в карте NHRP.':
+    'Динамическую привязку используют для подключения клиентов NHRP. На Spoke она дополняет статическую связь с Hub. Само наличие профиля не подтверждает прямую связь двух Spoke.';
+  if(/^ip nhrp multicast dynamic/.test(cmd))return 'На Hub список получателей строится по регистрациям Spoke. На Spoke указывается NHS.';
+  if(/^ip vrf forwarding /.test(cmd))return 'Порт относится к отдельной таблице маршрутизации. После привязки сверь адрес и проверяй маршруты именно в этой VRF.';
+  if(/^(service-policy|traffic-shape|rate-limit)/.test(cmd))return 'Сверь направление относительно этого интерфейса. Входящий лимит и формирование очереди на выходе решают разные задачи.';
+  if(/^match protocol ospf/.test(cmd)&&scope.includes('LAN WAN'))return 'Здесь протокол 89 пропускают транзитом по условию КР. Для соседства с самим маршрутизатором проверяй доступ к self.';
+  if(/^ping /.test(cmd))return 'Для локальной цели шлюз не требуется. Для удалённой цели проверь прямой и обратный маршруты.';
+  return '';
+}
+
+function vendorSection(os,cmd,ctx){
+  const scope=ctx.concat(cmd).join('|');
+  if(os==='Wireshark'){
+    const protocol=cmd.match(/^(bfd|vrrp|icmp|tcp|udp|ip|esp|gre)\b/)?.[1];
+    if(protocol)return ['https://www.wireshark.org/docs/dfref/'+protocol[0]+'/'+protocol+'.html','Wireshark · '+protocol];
+  }
+  if(os==='Linux'||os==='ALT Linux'){
+    const ref=[
+      [/^iperf3 /,'https://software.es.net/iperf/invoking.html','iperf3'],
+      [/^curl /,'https://curl.se/docs/manpage.html','curl'],
+      [/^python3 -m http\.server/,'https://docs.python.org/3/library/http.server.html','Python · http.server'],
+      [/^tracepath /,'https://man7.org/linux/man-pages/man8/tracepath.8.html','tracepath'],
+      [/^traceroute /,'https://man7.org/linux/man-pages/man8/traceroute.8.html','traceroute'],
+      [/^nc /,'https://man.openbsd.org/nc.1','nc · проверь реализацию на ПК'],
+      [/^(?:ADDR=|GW=|PROFILE=|if |fi$|echo )/,'https://www.gnu.org/software/bash/manual/bash.html','Bash'],
+      [/^mkdir /,'https://www.gnu.org/software/coreutils/manual/html_node/mkdir-invocation.html','GNU mkdir'],
+      [/^(ipv4\.|connection\.)/,'https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html','NetworkManager · свойства профиля']
+    ].find(([re])=>re.test(cmd));
+    if(ref)return ref.slice(1);
+  }
+  if(os==='EcoRouter'){
+    const bgp='20-Маршрутизация-Unicast/05-Протокол-BGP/',ospf='20-Маршрутизация-Unicast/03-Протокол-OSPF/';
+    const ref=[
+      [/^(?:configure(?: terminal)?|end|exit|enable)$/,'02-CLI/05-Интерфейс-командной-строки'],
+      [/ip prefix-list/,'21-Списки-доступа/02-Префиксные-списки-(prefix-list)/01-Настройка-префиксных-списков'],
+      [/route-map/,'22-Карты-маршрутов/01-Настройка-карт-маршрутов'],
+      [/ip sla-profile/,'13-IP-SLA/'],
+      [/ip vrf |route-target /,'26-Коммутация-по-меткам-MPLS/05-MPLS-L3-VPN/03-Конфигурирование-MPLS-Layer-3-VPN'],
+      [/^ping /,'02-CLI/10-Утилита-ping'],
+      [/^show (?:port|interface)/,'04-Виды-портов-и-интерфейсов/10-Команды-просмотра-состояний-интерфейсов'],
+      [/^show pppoe/,'29-BRAS/07-Команды-группы-show-для-BRAS/01-Команда-просмотра-состояния-PPPoE-сессии'],
+      [/l2vpn-vpws|mpls l2-circuit/,'26-Коммутация-по-меткам-MPLS/03-Virtual-Private-Wire-Service/01-Настройка-VPWS'],
+      [/mpls ldp|router ldp|targeted-peer|transport-address ipv4/,'26-Коммутация-по-меткам-MPLS/02-LDP/01-Настройка-LDP'],
+      [/ip tunnel|tunnel gre/,'23-Настройка-туннелирования/01-GRE'],
+      [/multihop-peer|fall-over bfd/,'27-BFD/03-Настройка-Multi-Hop-BFD-по-BGP'],
+      [/bfd all-interfaces/,'27-BFD/02-Пример-настройки-single-hop-BFD-OSPF'],
+      [/bfd/,'27-BFD/01-Протокол-BFD'],
+      [/virtual-link/,'20-Маршрутизация-Unicast/03-Протокол-OSPF/09-Виртуальные-соединения-и-Multi-Area-соседства'],
+      [/show ip ospf/,ospf+'10-Команды-просмотра-OSPF'],
+      [/ospf/,ospf+'01-Настройка-OSPF'],
+      [/show ip bgp/,bgp+'11-BGP-Команды-просмотра'],
+      [/route-reflector|client-to-client/,bgp+'09-Рефлекторы-маршрутов-и-конфедерации'],
+      [/bgp/,bgp+'10-Команды-конфигурирования-BGP'],
+      [/^(?:no )?ip route /,'20-Маршрутизация-Unicast/01-Статическая-маршрутизация/01-Базовая-настройка-статических-маршрутов'],
+      [/service-instance|connect ip interface/,'04-Виды-портов-и-интерфейсов/09-Service-Instance'],
+      [/interface loopback/,'04-Виды-портов-и-интерфейсов/06-Интерфейс-loopback'],
+      [/interface /,'04-Виды-портов-и-интерфейсов/03-Интерфейс'],
+      [/^port /,'04-Виды-портов-и-интерфейсов/01-Порт'],
+      [/write|running-config/,'02-CLI/07-Работа-с-конфигурацией'],
+      [/^show /,'02-CLI/09-Команды-группы-show'],
+      [/^hostname /,'02-CLI/05-Интерфейс-командной-строки']
+    ].find(([re])=>re.test(scope));
+    return ['https://docs.ecorouter.ru/'+(ref?'Руководство/'+ref[1]:''),'EcoRouterOS · '+(ref?ref[1].split('/').filter(Boolean).at(-1).slice(3).replaceAll('-',' '):'каталог')+' · версия стенда не указана'];
+  }
+  if(os==='Eltex vESR'){
+    const ref=[
+      [/ip firewall failover|dhcp-server failover|ip failover/,257,'Failover'],
+      [/security (ike|ipsec)|ipsec vpn/,237,'IPsec'],
+      [/security zone|security-zone|firewall/,261,'Firewall'],
+      [/nat source|ip nat/,232,'NAT'],[/track/,255,'Track'],[/sla /,276,'IP SLA'],
+      [/dhcp/,275,'DHCP'],[/vrrp/,252,'VRRP'],[/bfd/,6,'Маршрутизация и BFD'],
+      [/ospf/,248,'OSPF'],[/bgp/,246,'BGP'],[/ip route /,245,'Статическая маршрутизация'],
+      [/policy-map|class-map|qos|traffic-shape|rate-limit/,265,'QoS'],
+      [/tunnel|nhrp/,236,'Туннели'],[/ip address /,229,'Адресация']
+    ].find(([re])=>re.test(scope));
+    if(ref)return ['https://docs.eltex-co.ru/pages/viewpage.action?pageId='+(593367000+ref[1]),'Eltex ESR 1.34 · '+ref[2]];
+  }
+  return null;
 }

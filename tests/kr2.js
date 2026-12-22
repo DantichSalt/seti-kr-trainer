@@ -105,6 +105,79 @@
        krReport(m).some(r=>r[0].includes('префиксами')&&r[1]==='—'),'Отзыв WAN '+t);
      pe[key]=true;
    }
+   const via='ip route 0.0.0.0/0 '+m.source.isp;
+   delete pe[via];
+   assert(k2Ping(m,m.devices[3],m.source.isp,false)&&!k2State(m).local.PE.static&&
+     krReport(m).find(r=>r[0]==='PE ↔ ISP')[1]==='✓','Сосед ISP без default '+t);
+   pe[via]=true;
+   if(m.source.zones.includes('HQ')){
+     const rule='security zone-pair WAN self|rule 10|enable';
+     assert(hq.running[rule],'Правило self');
+     delete hq.running[rule];
+     assert(k2Ping(m,m.devices[0],m.source.ip[2],false)&&!k2State(m).local.HQ.zones,'LAN → self без правила WAN '+t);
+     hq.running[rule]=true;
+   }
+   if(m.source.f.under){
+     const key='router ospf 1|network '+m.source.lo[1]+'/32 area '+m.source.area;
+     const alt=key.replace('/32',' 0.0.0.0').replace('area 0.0.0.0','area 0');
+     assert(pe[key],'Loopback PE '+t);
+     delete pe[key];pe[alt]=true;
+     assert(k2State(m).loAdvertised[1]&&k2State(m).local.PE.ospf,'Wildcard /32 '+t);
+     delete pe[alt];pe[key]=true;
+   }
+   if(m.source.crypto){
+     assert(show('HQ','show security ipsec vpn status').includes('Фактическое создание SA модель не измеряет'),'Ограничения модели '+t);
+   }
+   if(m.source.overlay){
+     const [a,mid,b]=m.devices.slice(2);
+     const target=m.source.overlay.at(-1),dm=m.source.f.dm;
+     assert(k2Ping(m,mid,target,true)===dm,'PE участник только в DMVPN '+t);
+     if(!dm)assert(packetTrace.steps.at(-1).kind==='route','Транзитный PE '+t);
+     if(m.source.f.gre||dm){
+       const ospf='tunnel gre 1|ip ospf',gre='tunnel gre 1|enable';
+       assert(hq.running[ospf]&&hq.running[gre],'Проверка настройки GRE '+t);
+       delete hq.running[ospf];
+       assert(k2Ping(m,a,target,false)&&!k2State(m).adj&&!k2State(m).end,'Туннель без OSPF '+t);
+       hq.running[ospf]=true;
+       delete hq.running[gre];
+       assert(!k2Ping(m,a,target,false),'Отключение GRE '+t);
+       if(m.source.f.vti){
+         assert(k2Ping(m,a,m.source.vti[1],true)&&packetTrace.steps.some(v=>v.where==='VTI'&&v.pass),'VTI без GRE');
+         assert(k2Ping(m,b,m.source.vti[0],false),'Ответ через VTI');
+         const binding='security ike gateway PEER|bind-interface vti 1';
+         assert(hq.running[binding],'Привязка IKE');
+         delete hq.running[binding];
+         assert(!k2Ping(m,a,m.source.vti[1],true)&&packetTrace.steps.at(-1).where==='IKE','Потеря привязки VTI');
+         hq.running[binding]=true;
+       }
+       hq.running[gre]=true;
+     }
+   }
+   if(m.source.f.policy){
+     const remote='security ike gateway PEER|remote network '+m.source.lan[1];
+     assert(hq.running[remote],'Селектор HQ');
+     delete hq.running[remote];
+     assert(!k2Ping(m,m.devices[0],m.source.ip[1],true)&&packetTrace.steps.at(-1).repair.includes('remote network'),'Селекторы LAN');
+     hq.running[remote]=true;
+   }
+   if(m.source.f.bfdB){
+     const key='ip bfd multiplier '+m.source.bfd.mult;
+     assert(hq.running[key]&&show('HQ','show bfd neighbors').includes('множитель '+m.source.bfd.mult),'Таймеры HQ '+t);
+     delete hq.running[key];
+     const k=k2State(m);
+     assert(!k.local.HQ.bfdTimers&&k.bgp&&k.bfd&&show('HQ','show bfd neighbors').includes('множитель по умолчанию'),'Таймер отдельно от соседства '+t);
+     hq.running[key]=true;
+   }
+   if(t===5){
+     const root='router bgp '+m.source.as[1]+'|neighbor ',suffix=' fall-over bfd multihop';
+     const [a,b]=[0,2].map(j=>root+m.source.lo[j]+suffix);
+     assert(pe[a]&&pe[b],'Явные клиенты BFD');
+     delete pe[b];
+     assert(k2State(m).bfdLinks.join()==='true,false'&&k2State(m).bgp,'Независимые клиенты BFD');
+     delete pe[a];pe[root+'CLIENTS'+suffix]=true;
+     assert(k2State(m).bfd&&k2State(m).local.PE.bgp,'Прежняя группа BFD');
+     delete pe[root+'CLIENTS'+suffix];pe[a]=pe[b]=true;
+   }
    if(!m.source.f.dm){
      pe['port ge2|shutdown']=true;
      assert(!k2Actual(m,'PE','ge2')&&!show('PE','show ip route').includes('C 10.10.10.0/24')&&!k2Ping(m,m.devices[3],m.source.isp,false),'Отключённый WAN '+t);

@@ -10,11 +10,14 @@ let root = URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
 let page = root.appendingPathComponent("Seti_KR_trainer.html")
 let commands = CommandLine.arguments.contains("--commands")
 let kr2 = CommandLine.arguments.contains("--kr2")
-let variants = kr2 || CommandLine.arguments.contains("--variants")
+let lessons = CommandLine.arguments.contains("--lessons")
+let catalog = CommandLine.arguments.contains("--catalog")
+let submissions = CommandLine.arguments.contains("--submissions")
+let variants = submissions || kr2 || lessons || catalog || CommandLine.arguments.contains("--variants")
 let portal = CommandLine.arguments.contains("--portal")
 let theatre = CommandLine.arguments.contains("--theatre")
 let desk = CommandLine.arguments.contains("--desk")
-let test = try String(contentsOf: root.appendingPathComponent(portal ? "tests/portal.js" : kr2 ? "tests/kr2.js" : commands ? "tests/commands.js" : variants ? "tests/variants.js" : theatre ? "tests/theatre.js" : desk ? "tests/desk.js" : "tests/interface.js"), encoding:.utf8)
+let test = try String(contentsOf: root.appendingPathComponent(submissions ? "tests/submissions.js" : catalog ? "tests/catalog.js" : lessons ? "tests/packet-lessons.js" : portal ? "tests/portal.js" : kr2 ? "tests/kr2.js" : commands ? "tests/commands.js" : variants ? "tests/variants.js" : theatre ? "tests/theatre.js" : desk ? "tests/desk.js" : "tests/interface.js"), encoding:.utf8)
 class Runner: NSObject, WKNavigationDelegate {
     func webView(_ webView:WKWebView, didFinish navigation:WKNavigation!) {
         func run(_ width:Int) {

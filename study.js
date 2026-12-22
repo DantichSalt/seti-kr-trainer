@@ -111,6 +111,7 @@ function refreshStudy(m){
   const plan=$('devicePlan');
   if(!plan)return;
   $('addressGuide')?.sync();
+  if(m.source)packetLesson(m);
   const d=current(),steps=deviceSteps(m,d);
   const s=devstate(d);
   const dirty=Object.keys({...s.running,...s.candidate}).filter(k=>!!s.running[k]!==!!s.candidate[k]);
@@ -159,6 +160,11 @@ function studyPanel(task,m){
   const checks=task.querySelector('.quickChecks');
   (checks||task.querySelector('.stage2-titlebar')).after(plan);
   krInstallGuide(m,plan,guided);
+  if(m.source){
+    krMathPanel(m,task);
+    ($('addressGuide')||plan).before($('addressPractice'));
+    installPacketLesson(m,task);
+  }
   refreshStudy(m);
 }
 
@@ -241,4 +247,49 @@ function protocolNote(cmd,ctx=[]){
   if(cmd.startsWith('rate-limit '))return 'Ограничивает входящий поток на этом порту. Сверь направление относительно устройства, а не пользователя.';
   if(/^ip route \S+ \S+$/.test(cmd))return 'Первый аргумент — удалённая сеть с префиксом, второй — следующий узел. Сначала проверь путь до соседа, затем обратный маршрут из удалённой сети.';
   return '';
+}
+
+// Отчёт по последнему ping. Не открывает окно и не подменяет вывод CLI.
+function packetLesson(m){
+  const panel=$('packetSteps'),t=packetTrace;
+  if(!panel||krTimed())return;
+  const valid=t&&t.stage===stage()&&t.module===m&&t.device===current().name&&t.view===store.view&&!t.exam;
+  const key=valid?String(t.serial):current().name;
+  if(panel.dataset.key===key)return;
+  panel.dataset.key=key;
+  const summary=panel.querySelector('summary');
+  summary.textContent='Путь пакета'+(valid?' · '+(t.ok?'есть ответ':'разобрать сбой'):' · как проверить');
+  const body=panel.lastElementChild;
+  if(!valid){
+    body.textContent='В терминале выполни ping с IP из своей таблицы. Начни с адреса соседа в той же сети, затем проверь удалённый узел. Здесь появится разбор последней попытки с этого устройства.';
+    return;
+  }
+  const lines=t.steps||[],failure=lines.find(x=>!x.pass);
+  body.innerHTML='<p>Последний ping · '+esc(t.ip)+' · расчёт модели</p><p>'+esc(t.nodes.join(' → '))+'</p>'+
+    '<ol>'+lines.map(x=>'<li>'+(x.pass?'✓':'×')+' <b>'+esc(x.where)+'</b> · '+esc(x.note)+'</li>').join('')+'</ol>';
+  if(failure){
+    const jokes={
+      address:['В прописке указан сосед. Пакету уже выдали чужие тапочки.','С маской /32 ты сам себе весь район.'],
+      port:['Дверь есть. Ручку с той стороны ещё не прикрутили.','Свет в подъезде горит, но лифт отключили.'],
+      gateway:['Спросил дорогу у собственного отражения. Оно тоже здесь впервые.','Курьер вышел из квартиры и упёрся в стену. Проверь номер подъезда.'],
+      firewall:['Пропуск в здание и разрешение пройти насквозь — две разные бумажки.','Охранник прочёл первое подходящее правило и ушёл пить чай.'],
+      ospf:['На двери одна область, в паспорте другая. Соседи вызвали участкового.','Hello отправили. На новоселье пока никто не пришёл.'],
+      bgp:['Дипломаты созвонились бы, если бы до посольства была дорога.','У посольства два телефона. С какого ты обещал позвонить?'],
+      announce:['Дипотношения установили, список товаров забыли дома.','Сосед подписался на рассылку. Рассылать пока нечего.'],
+      back:['Туда — экспресс. Обратно — «маршрут не обслуживается».','Запрос уехал в отпуск. Обратный билет никто не купил.'],
+      tunnel:['Метро нарисовали. До входа в метро тоже надо доехать.','Курьеру выдали матрёшку. Проверь, кто снимает каждый слой.'],
+      route:['Навигатор бодро сказал «поехали» и закрылся.','Указатель на ЛАН есть. Стрелку ещё не согласовали.']
+    };
+    body.innerHTML+='<p><b>Что проверить</b> · '+esc(failure.repair)+'</p><p><i>'+esc(randomFrom(jokes[failure.kind]||jokes.route))+'</i></p>';
+  }
+}
+function installPacketLesson(m,parent){
+  const panel=deskSection(parent,'Путь пакета');
+  panel.id='packetSteps';
+  panel.append(document.createElement('div'));
+  $('addressPractice').before(panel);
+  const control=button(document.querySelector('.krActions'),'Путь пакета',()=>{
+    panel.open=true;packetLesson(m);panel.scrollIntoView({block:'nearest'});
+  });
+  control.id='showPacket';control.setAttribute('aria-controls',panel.id);
 }

@@ -109,7 +109,7 @@ function k2Build(s,d){
     'На PE геометрия схемы определяет сторону. ge0 смотрит на HQ, ge1 на BR, ge2 на ISP. Untagged service-instance связывает физический порт с e0, e1 или e2. Адрес живёт на логическом интерфейсе.':
     pe?'Порты 1, 2 и 3 ведут к HQ, BR и ISP. Loopback PE даёт единый адрес Hub, доступный с обеих сторон.':
     'gi1/0/1 смотрит в LAN, gi1/0/2 — на PE. На /30 есть ровно два хоста. Не назначай себе адрес соседа. Loopback /32 идентифицирует узел независимо от состояния LAN.',
-    'show running-config','hostname '+n,b(eco?'interface loopback.1':'interface loopback 1','ip address '+lo[i]+'/32',!eco?'ip firewall disable':'exit-placeholder'),
+    'show running-config','hostname '+n,b(eco?'interface loopback.1':'interface loopback 1','ip address '+lo[i]+'/32'),
     ...(eco?[0,1,2].flatMap(j=>[b('interface e'+j,'ip address '+rows[j+6][2]),
       b('port ge'+j,b('service-instance ge'+j+'/e'+j,'encapsulation untagged','connect ip interface e'+j))]):
       pe?[1,2,3].map(j=>port(j,j+5,'ip firewall disable')):
@@ -138,7 +138,9 @@ function k2Build(s,d){
     if(f.policy)routes.push('ip route '+lan[far]+' '+via);
   }else if(!f.dual&&side===1)routes.push('ip route 0.0.0.0/0 '+via);
   if(pe&&!f.under&&f.bgp)routes.push('ip route '+lo[0]+'/32 '+ip[3]);
-  if(routes.length)part('static','Статические маршруты',pe?'Для выхода с PE используй адрес ISP на WAN. Для BGP по loopback нужен обратный путь до /32 HQ.':
+  if(routes.length)part('static','Статические маршруты',pe?'ISP находится в сети WAN. Для связи с самим ISP хватает подключённой сети. Для остальных направлений без более точного маршрута нужен default через ISP.'+
+    (!f.under&&f.bgp?' Отдельный маршрут до /32 HQ обеспечивает обратный путь для BGP.':''):
+    f.under?'BR получает маршрут по умолчанию через соседний адрес PE на участке PE-BR. Сеть LAN-BR объявляется в OSPF для обратного пути.':
     'Транспорт должен работать ещё до появления туннеля. Для удалённой точки выбери физического соседа PE на том же /30. Никогда не направляй внешний адрес туннеля внутрь него.','show ip route',...routes);
   const ospfIf=['ip ospf instance 1','ip ospf area '+s.area,'ip ospf'];
   if(f.under||f.dm||!pe&&f.gre){
@@ -155,10 +157,14 @@ function k2Build(s,d){
     ...(eco?[0,1].map(j=>b('interface e'+j,'bfd interval '+bfd.ms+' minrx '+bfd.ms+' multiplier '+bfd.mult)).concat(b('router ospf 1','bfd all-interfaces')):
       [gi('1/0/2','ip bfd min-tx-interval '+bfd.ms,'ip bfd min-rx-interval '+bfd.ms,'ip bfd multiplier '+bfd.mult,'ip ospf bfd-enable')]));
   if(f.bgp&&(pe||s.peers.includes(i))){
+    if(f.bfdB&&!eco)part('bfdTimers','Таймеры BFD для BGP',
+      'В этом задании заданы явные интервалы для multihop между loopback. Установи их глобально на vESR. Значения по умолчанию зависят от модели. На PE параметры задаются для конкретного соседа.',
+      'show bfd neighbors','ip bfd min-tx-interval '+bfd.ms,'ip bfd min-rx-interval '+bfd.ms,'ip bfd multiplier '+bfd.mult);
     const af='address-family ipv4 unicast',as=s.as;
     const neighbors=f.rr?['neighbor CLIENTS peer-group','neighbor CLIENTS remote-as '+as[1],'neighbor CLIENTS update-source loopback.1',
       'bgp cluster-id 1','bgp client-to-client reflection','neighbor CLIENTS route-reflector-client',
-      ...(f.bfdB?['neighbor CLIENTS fall-over bfd multihop']:[]),...s.peers.map(j=>'neighbor '+lo[j]+' peer-group CLIENTS')]:
+      ...s.peers.map(j=>'neighbor '+lo[j]+' peer-group CLIENTS'),
+      ...(f.bfdB?s.peers.map(j=>'neighbor '+lo[j]+' fall-over bfd multihop'):[])]:
       s.peers.flatMap(j=>['remote-as '+as[j],'update-source loopback.1','ebgp-multihop 2',...(f.bfdB?['fall-over bfd multihop']:[])].map(x=>'neighbor '+lo[j]+' '+x));
     part('bgp',f.rr?'iBGP · '+(pe?'RR и группа CLIENTS':'клиент RR'):'eBGP через Loopback',
       (f.rr?'Одна AS для всех. PE отражает маршруты между клиентами, а не требует полного графа сессий.':'Разные AS. Источник TCP — loopback. Увеличь TTL до 2 для соседства через /32.')+
@@ -168,7 +174,7 @@ function k2Build(s,d){
         [b('router bgp '+as[i],'router-id '+lo[i],b(af,'network '+lan[side]),b('neighbor '+lo[1],'remote-as '+as[1],'update-source loopback 1',
           ...(!f.rr?['ebgp-multihop 2']:[]),...(f.bfdB?['fall-over bfd']:[]),b(af,'enable'),'enable'),'enable')]));
     checks.push(eco?'show ip bgp':'show bgp ipv4 unicast');
-    if(f.bfdB)checks.push(eco?'show bfd session detail':'show bfd neighbors');
+    if(f.bfdB&&eco)checks.push('show bfd session detail');
   }
   if(f.l2&&!pe){
     part('l2','Мост 20 и L2TPv3','Мост завершает виртуальную Ethernet-линию. IP ставится на bridge. Local session-id одного конца должен стать remote session-id другого. Шлюз удалённой LAN — сосед по мосту.','show tunnels status l2tpv3 1',
@@ -250,6 +256,16 @@ function k2Comparable(m,d,cfg){
     if(keys.some(k=>k.split(/[ |]/).includes(name)))continue;
     keys=keys.map(k=>k.split(/([ |])/).map(word=>word===alias?name:word).join(''));
   }
+  // Прежние сохранения задавали BFD на группе. Учитываем её только у членов этой группы.
+  if(d.name==='PE'&&m.source.f.bfdB&&m.source.f.rr){
+    const base='router bgp '+m.source.as[1]+'|neighbor ';
+    if(keys.includes(base+'CLIENTS fall-over bfd multihop')){
+      for(const j of m.source.peers){
+        const peer=base+m.source.lo[j];
+        if(keys.includes(peer+' peer-group CLIENTS'))keys.push(peer+' fall-over bfd multihop');
+      }
+    }
+  }
   const lo=m.source.lo[K2_SITES.indexOf(d.name)];
   return Object.fromEntries(keys.map(k=>{
     if(k.endsWith('update-source '+lo))k=k.slice(0,-lo.length)+(d.os==='EcoRouter'?'loopback.1':'loopback 1');
@@ -279,7 +295,7 @@ function k2State(m){
     const run=cfg[n]=k2Comparable(m,d,s.running);
     const groups=local[n]={},list=steps[n]=[];
     for(const g of m.plans[n].groups){
-      const ok=pc?addr[j]&&s.hostName===n&&s.pcOptions?.gw4===rows[j][4]:
+      const ok=pc?addr[j]&&s.hostName?.toLowerCase()===n.toLowerCase()&&s.pcOptions?.gw4===rows[j][4]:
         k2Satisfied(g,run)&&
         (g.key!=='addr'||rows.every(([u,,,seg],i)=>n!==u||i>=13||addr[i]));
       groups[g.key]=ok;
@@ -289,7 +305,13 @@ function k2State(m){
   }
   const both=['HQ','BR'],ok=(n,k)=>local[n][k]!==false,all=k=>K2_SITES.every(n=>ok(n,k));
   const links=both.map((n,j)=>addr[3+2*j]&&addr[6+j]);
-  const localLans=both.map((n,j)=>addr[j]&&addr[2+2*j]&&ok(n,'zones'));
+  // Для ping своего шлюза проверяем LAN → self независимо от политики WAN.
+  const localLans=both.map((n,j)=>{
+    if(!addr[j]||!addr[2+2*j])return false;
+    const zones=m.plans[n].groups.find(g=>g.key==='zones');
+    return !zones||k2Satisfied({entries:zones.entries.filter(e=>
+      /^(security zone LAN$|interface gigabitethernet 1\/0\/1(?:\||$)|security zone-pair LAN self(?:\||$))/.test(e.key))},cfg[n]);
+  });
   const lans=localLans.map((up,j)=>up&&devstate(m.devices[j]).pcOptions?.gw4===ip[2+2*j]);
   // У каждого транзита своё соседство. Наличие сессии ещё не означает обмен префиксами.
   const s=m.source;
@@ -327,13 +349,20 @@ function k2State(m){
       m.plans.PE.groups.find(g=>g.key==='bfd').entries.filter(e=>e.key.startsWith('interface e'+j+'|')).every(e=>cfg.PE[e.key]));
     if(!f.bfdB||!bgpLinks[j])return false;
     return [n,'PE'].every(u=>m.plans[u].groups.find(g=>g.key==='bgp').entries
-      .filter(e=>e.key.includes('fall-over bfd')||e.key.startsWith('bfd multihop-peer '+s.lo[2*j]+' ')).every(e=>cfg[u][e.key]));
+      .filter(e=>u==='PE'?e.key.includes('|neighbor '+s.lo[2*j]+' fall-over bfd')||e.key.startsWith('bfd multihop-peer '+s.lo[2*j]+' '):e.key.endsWith('|fall-over bfd')).every(e=>cfg[u][e.key]));
   });
   const bfd=f.bfdO?bfdLinks.every(Boolean):f.bfdB&&s.peers.every(j=>bfdLinks[j/2]);
   const ike=!!m.source.crypto&&transport&&all('ike')&&all('vti')&&(!f.dm||addr[11]&&both.every(n=>ok(n,'static')));
   const esp=ike&&all('esp');
-  const overlay=transport&&(f.l2?all('l2'):f.dm?esp&&all('dm'):f.gre?all('gre')&&(!f.vti||esp):false);
-  const adj=ospf||!f.l2&&overlay&&all('ospf');
+  // OSPF использует готовый туннель. Отсутствие Hello не отключает связность его концов.
+  const key=f.dm?'dm':'gre';
+  const tunnelReady=(f.gre||f.dm)&&K2_SITES.every(n=>{
+    if(ok(n,key))return true;
+    const g=m.plans[n].groups.find(g=>g.key===key);
+    return k2Satisfied({entries:g.entries.filter(e=>!e.key.includes('|ip ospf'))},cfg[n]);
+  });
+  const overlay=transport&&(f.l2?all('l2'):tunnelReady&&(!(f.vti||f.dm)||esp));
+  const adj=ospf||!f.l2&&overlay&&all(key)&&all('ospf');
   const across=transport&&all('fw')&&(f.under?adj&&announced&&(f.dual||ok('BR','static')&&ok('BR','ospf')):f.l2?overlay:f.policy?esp&&both.every(n=>ok(n,'static')):adj);
   return {local,steps,addr,localLans,lans,links,bfdLinks,transport,adj,ospfLinks,ospfPath,loAdvertised,bgpLinks,lanOrigin,wanOrigin,learnsLan,bgp,announced,bfd,ike,esp,overlay,across,end:across&&lans.every(Boolean)};
 }
@@ -341,14 +370,15 @@ function k2Report(m){
   const k=k2State(m),f=m.source.f,out=[];
   const add=(what,ok,why)=>out.push([what,ok?'✓':'—',ok?'Выполнено':why]);
   for(const [name,list] of Object.entries(k.steps))for(const s of list)add(name+' · '+s.name,s.ok,s.why);
-  add('PE ↔ ISP',k.addr[8]&&devstate(m.devices.find(d=>d.name==='PE')).running['ip route 0.0.0.0/0 '+m.source.isp],'Сверь WAN и маршрут по умолчанию.');
+  // Default проверяет группа static на PE. Непосредственному соседу он не нужен.
+  add('PE ↔ ISP',k.addr[8],'Сверь порт WAN и адрес PE с префиксом. ISP находится в этой же сети.');
   add('HQ ↔ PE ↔ BR',k.transport,'Проверь оба /30, доступ к self и обратный маршрут.');
   if(f.bgp)add(f.rr?'iBGP и отражение префиксов':'eBGP по loopback',k.bgp,'Проверь /32 в обе стороны, AS, источник и активацию IPv4.');
   if(f.bgp)add(f.dual?'Обмен префиксами LAN':'Обмен префиксами LAN-HQ и WAN',k.announced&&(f.dual||k.wanOrigin),'Сессия может быть установлена без анонсов. Проверь локальный маршрут, network и отражение на RR.');
   if(f.bfdO||f.bfdB)add('BFD и клиент',k.bfd,'Проверь оба конца и привязку протокола к BFD.');
   if(m.source.crypto){
-    add('IKE SA',k.ike,'Проверь транспорт, адреса сторон, PSK и набор алгоритмов.');
-    add('IPsec SA',k.esp,'Сверь ESP, режим и связь VPN с политикой.');
+    add('IKE · готовность',k.ike,'Проверь транспорт, адреса сторон, PSK и набор алгоритмов.');
+    add('IPsec · готовность',k.esp,'Сверь ESP, режим и связь VPN с политикой.');
   }
   if(f.dm)add('Профили Spoke ↔ Spoke',k.overlay&&k.local.HQ.shortcut&&k.local.BR.shortcut,'Сверь второй IKE-шлюз и динамическую привязку. Фактическое создание прямой SA модель не измеряет.');
   if(m.source.overlay)add(f.l2?'L2TPv3 и мост':f.dm?'NHRP и mGRE':'GRE',k.overlay,'Проверь транспорт и симметрию параметров туннеля.');
@@ -356,9 +386,18 @@ function k2Report(m){
   add('PC-HQ ↔ PC-BR',k.end,'Начни с локальных шлюзов. Проверь маршруты обратно и межзонные правила.');
   return out;
 }
+// Внешняя сеть PE переносит инкапсулированные пакеты. Внутренние адреса
+// принадлежат концам конкретной логической линии, в DMVPN сюда входит и Hub.
+function k2TunnelProbe(m,k,name,index){
+  const seg=m.rows[index]?.[3];
+  if(!['VTI','GRE','mGRE','L2TPv3'].includes(seg))return null;
+  const member=m.rows.some(row=>row[0]===name&&row[3]===seg);
+  return {seg,member,ready:member&&(seg==='VTI'?k.esp:k.overlay)};
+}
 function k2Ping(m,d,ip,record){
   const k=k2State(m),s=m.source,n=d.name,r=m.rows.findIndex(([u,p])=>k2host(k2Actual(m,u,p))===ip);
   const to=m.rows[r]?.[0],line=['PC-HQ','HQ','PE','BR','PC-BR'];
+  const tunnel=k2TunnelProbe(m,k,n,r);
   let a=line.indexOf(n),b=line.indexOf(to),nodes=[n],ok=false;
   if(n===to)ok=true;
   else if(to==='ISP'){ok=n==='PE'&&k.addr[8];nodes.push('ISP')}
@@ -369,14 +408,18 @@ function k2Ping(m,d,ip,record){
     // В своей подсети ПК обращается к соседу напрямую, даже при неверном шлюзе.
     const lan=(l===0&&h===1&&(r===0||r===2))||(l===3&&h===4&&(r===1||r===4))?k.localLans:k.lans;
     ok=[lan[0],k.links[0],k.links[1],lan[1]].slice(l,h).every(Boolean);
-    if(s.f.under&&r>=10&&r<13&&a>=1&&a<=3)ok=ok&&k.ospfPath(a-1,b-1)&&k.loAdvertised[b-1];
-    else if(l<2&&h>2)ok=ok&&(r>=13?k.overlay:[3,5].includes(r)?k.transport:k.across);
-    else if(r>=10)ok=ok&&(r>=13?k.overlay:s.f.under?k.adj:
+    if(tunnel)ok=ok&&tunnel.ready;
+    else if(s.f.under&&r>=10&&r<13&&a>=1&&a<=3)ok=ok&&k.ospfPath(a-1,b-1)&&k.loAdvertised[b-1];
+    else if(l<2&&h>2)ok=ok&&([3,5].includes(r)?k.transport:k.across);
+    else if(r>=10)ok=ok&&(s.f.under?k.adj:
       s.f.dm?to==='PE'&&k.local[n].static:k.local[n].static&&k.local[to].static);
     else if(h-l>1)ok=false;
     else if((n==='PE'&&![3,5].includes(r))||(to==='PE'&&r!==(a===1?6:7)))ok=false;
   }
-  if(record)packetRecord(nodes,!!ok,!to?'Адрес не активен':!ok?'Проверь соседний порт, обратный маршрут и политику ICMP.':'Ответ получен в модели',ip,{destination:to});
+  if(record){
+    if(krTimed())packetRecord(nodes,!!ok,'Нет ответа',ip,{destination:to});
+    else k2RecordPath(m,d,ip,k,r,nodes,!!ok);
+  }
   return !!ok;
 }
 function k2Show(m,d,x,msg){
@@ -405,14 +448,23 @@ function k2Show(m,d,x,msg){
     });
     result=routes.join('\n')||'Нет маршрутов';
   }else if(x.includes('ospf'))result='Area '+s.area+' · '+(s.f.under?neighbors(k.ospfLinks,'Full',true):status(k.adj,'Full'));
-  else if(x.includes('bfd'))result='BFD · '+(s.f.bfdO?'OSPF':'BGP')+' · '+neighbors(k.bfdLinks,'Up',s.f.bfdO);
+  else if(x.includes('bfd')){
+    result='BFD · '+(s.f.bfdO?'OSPF':'BGP')+' · '+neighbors(k.bfdLinks,'Up',s.f.bfdO);
+    if(k.local[n].bfdTimers!==undefined){
+      const timer=key=>cfg.find(v=>v.startsWith('ip bfd '+key+' '))?.split(' ').at(-1)||'по умолчанию';
+      result+='\nГлобальные настройки · Tx (мс) '+timer('min-tx-interval')+' · Rx (мс) '+timer('min-rx-interval')+' · множитель '+timer('multiplier');
+    }
+  }
   else if(x==='show ip bgp'||x==='show bgp ipv4 unicast'){
     const prefixes=s.lan.filter((v,j)=>i===j*2?k.lanOrigin[j]:k.learnsLan(i,j));
     if(learnsWan||i===1&&k.wanOrigin)prefixes.push(wan);
     result=prefixes.join('\n')||'Обмен префиксами не подтверждён';
   }else if(x.includes('bgp'))result='BGP · '+neighbors(k.bgpLinks,'Established');
-  else if(x.includes('ike'))result='IKE SA · '+status(k.ike,'ESTABLISHED');
-  else if(x.includes('ipsec'))result='IPsec SA · '+status(k.esp,'INSTALLED');
+  else if(x.includes('ike')||x.includes('ipsec')){
+    const ike=x.includes('ike');
+    result=(ike?'IKE':'IPsec')+' · '+((ike?k.ike:k.esp)?'условия выполнены':'проверь настройки')+
+      '\nАктивация по трафику. Фактическое создание SA модель не измеряет.';
+  }
   else if(x.includes('qos'))result=k.local.HQ.qos?'DSCP 46 → 8 · TX '+s.qos.out+' · RX '+s.qos.in:'Карта или лимит не настроены';
   else result=x.slice(5)+' · '+status(x.includes('vti')?k.esp:k.overlay,x.includes('nhrp')?'Registered':'Up');
   return msg('Модель · '+result);
@@ -470,7 +522,7 @@ function k2Paper(s){
   if(f.dm)add('DMVPN','PE выполняет роль Hub, HQ и BR — Spoke. Используйте mGRE 1, NHRP, NHS '+s.overlay[0]+', NBMA Hub '+lo[1]+', строку '+s.nhrp.auth+' и время регистрации '+s.nhrp.hold+' с. Предусмотрите multicast, redirect и shortcut. На Spoke разделите статическую защиту связи с Hub и динамический профиль для других Spoke.','На Hub видны регистрации обеих площадок. Проверьте соответствие туннельного адреса и NBMA.');
   if(s.area)add('OSPF','Создайте процесс 1 в области '+s.area+'. Router ID равен собственному loopback. '+(f.under?'Установите соседство HQ–PE и PE–BR по транзитам. Обеспечьте достижимость всех loopback.'+(!f.dual?' Объявите LAN-BR и назначьте на BR маршрут по умолчанию к PE.':''):'Установите соседство по туннелю и распространите обе LAN.'+(f.dm?' Используйте широковещательный тип сети. Только PE может стать DR.':'')),'Состояние смежностей — Full. Убедитесь, что получены нужные префиксы.');
   if(f.bgp)add(f.rr?'Внутренний BGP':'Внешний BGP',s.as.map((a,i)=>K2_SITES[i]+' — AS '+a).join(', ')+'. Настройте IPv4-соседства '+s.peers.map(i=>K2_SITES[i]+' ↔ PE').join(', ')+' между loopback. Используйте их также как идентификаторы. '+(f.rr?'На PE объедините клиентов в peer-group, включите отражение между ними, кластер 1.':'Учтите число переходов между адресами источника и назначения.')+' Объявите '+(f.dual?'локальные сети HQ и BR.':'LAN-HQ с HQ и сеть WAN с PE.'),'Проверьте Established и полученные маршруты отдельно.');
-  if(s.bfd)add('BFD','Привяжите BFD к '+(f.bfdO?'OSPF на обоих транзитах.':'BGP между loopback с учётом нескольких переходов.')+' Интервалы передачи и приёма '+s.bfd.ms+' мс, множитель '+s.bfd.mult+'.','Сессия Up. Проверьте, какой протокол получает сигнал об отказе.');
+  if(s.bfd)add('BFD','Привяжите BFD к '+(f.bfdO?'OSPF на обоих транзитах.':'BGP между loopback с учётом нескольких переходов.')+' Явно задайте на обоих концах интервалы передачи и приёма '+s.bfd.ms+' мс, множитель '+s.bfd.mult+'.','Сессия Up. Проверьте, какой протокол получает сигнал об отказе.');
   if(s.qos)add('QoS','На HQ включите доверие DSCP и обработку на обоих интерфейсах. DSCP 46 сопоставьте очереди 8, выделите одну приоритетную очередь. На выходе к PE задайте '+s.qos.out+' кбит/с, на входе '+s.qos.in+' кбит/с.','Сверьте направления ограничений и карту очередей.');
   add('Завершение','Примените и сохраните настройки каждого узла. Оставьте время на проверку обратного пути и соседств.','С PC-HQ проверьте PC-BR и повторите в обратную сторону.');
   return '<h3>КР № 2 · вариант '+s.ticket+' · '+K2_TOPICS[s.ticket]+'</h3><p>180 минут. Учебное задание по объявленным темам. С фото взяты соединения, адрес PE и шлюз. Остальные параметры, CLI-порты и роли оборудования заданы моделью. Метки фото не являются именами CLI. HQ и BR — vESR 1.34, PE — '+(f.dm?'vESR 1.34':'EcoRouter, версия не подтверждена')+', ПК — ALT Linux 10.4.</p>'+items.join('');
@@ -550,7 +602,7 @@ const K2_DRILLS=[
  ['Зоны LAN/WAN и self',3,'zones','HQ','Сравни пинг своего шлюза и удалённого ПК. Только первый пакет адресован самому маршрутизатору.'],
  ['Фильтрация ICMP',4,'fw','HQ','Определи зону входа по интерфейсу. При смене отправителя меняются направление и допустимая сеть источника.'],
  ['BFD для OSPF',4,'bfd','PE','При сохранении физического линка Hello может ещё не истечь. Проверь, что OSPF подписан на результат BFD.'],
- ['BFD для BGP',5,'bgp','PE','Сосед по loopback требует многопереходной проверки. Простая проверка физического соседа не подтверждает доступность /32.'],
+ ['BFD для BGP',5,'bgp bfdTimers','PE','Сосед по loopback требует многопереходной проверки. Простая проверка физического соседа не подтверждает доступность /32.'],
  ['GRE L3 и OSPF',6,'gre','BR','Снаружи пакет идёт от физического порта к порту, внутри — между адресами GRE. Сравни эти две пары до запуска OSPF.'],
  ['L2TPv3 и мост',7,'l2','HQ','Принимающая сторона ищет локальный ID сессии. Сверь его с удалённым ID отправителя. IP принадлежит мосту.'],
  ['QoS · DSCP и очередь',7,'qos','HQ','Пометка описывает класс трафика. Карта выбирает очередь. Выходной шейпер задерживает избыток, входной ограничитель может отбросить пакет.'],
@@ -660,4 +712,95 @@ function courseBuilder(host){
     $('dialog').close();courseStep(0);
   });
   if(store.courseSeries)button(group,'Продолжить программу',()=>{$('dialog').close();courseStep(store.courseSeries.index)});
+}
+
+// Объясняем только проверки, которые выполняет вычисленная модель. Сегменты нужны для отрисовки реальных рёбер схемы.
+function k2RecordPath(m,d,ip,k,r,route,ok){
+  const s=m.source,f=s.f,steps=[],nodes=[d.name],destination=m.rows[r]?.[0];
+  const check=(pass,where,note,repair='',kind='route')=>{
+    steps.push({pass:!!pass,where,note,repair,kind});
+    return !!pass;
+  };
+  const path=['PC-HQ','HQ','PE','BR','PC-BR'];
+  const segments=['LAN-HQ','HQ-PE','PE-BR','LAN-BR'];
+  const across=route.includes('HQ')&&route.includes('BR');
+  let failedEdge;
+  function cross(){
+    if(!check(r>=0,d.name,r>=0?'Цель '+ip+' · '+destination+' '+m.rows[r][1]:'Адрес '+ip+' не найден на активных портах модели.',
+      'Сверь «Факт», префикс, состояние порта и применение конфигурации.','address'))return;
+    if(d.name===destination)return;
+    const tunnel=k2TunnelProbe(m,k,d.name,r);
+    if(tunnel&&!tunnel.member){
+      check(false,d.name,'В таблице модели нет пути от '+d.name+' во внутреннюю сеть '+tunnel.seg+'.',
+        'Сверь show ip route. Проверь внутренний адрес с узла, на котором заканчивается туннель.','route');
+      return;
+    }
+    for(let i=1;i<route.length;i++){
+      const u=route[i-1],v=route[i],j=Math.min(path.indexOf(u),path.indexOf(v));
+      const seg=v==='ISP'?'WAN':segments[j];
+      const row=name=>m.rows.findIndex(a=>a[0]===name&&a[3]===seg);
+      const a=row(u),b=row(v);
+      if(a<0||b<0)return;
+      const link=u+' → '+v+' · '+seg;
+      const port=l=>m.rows[l][1]+' '+(k2Actual(m,m.rows[l][0],m.rows[l][1])||'без адреса');
+      if(!check(k.addr[a],u,port(a),'Проверь IP и префикс исходящего порта по строке '+(a+1)+'.','address'))return;
+      if(u.startsWith('PC-')&&r!==b){
+        const gw=devstate(d).pcOptions?.gw4;
+        if(!check(gw===s.ip[b],u,'Для удалённой цели выбран шлюз '+(gw||'—')+'.','Сверь ip route с адресом LAN-порта '+v+'.','gateway'))return;
+      }
+      nodes.push(seg);
+      if(!check(k.addr[b],link,port(b),'Сравни строку '+(b+1)+' с активным адресом на принимающем порту.','port')){
+        failedEdge=edgeKey(seg,v);return;
+      }
+      nodes.push(v);
+      if(v==='ISP')continue;
+      if(j===0||j===3){
+        const side=j===0?0:1,router=side?'BR':'HQ';
+        if(!check(k.localLans[side],router,'Проверка локальной сети и зон.','Проверь LAN, привязку зоны и доступ ICMP к self.','firewall'))return;
+        if(v.startsWith('PC-')&&i>1&&!check(k.lans[side],v,'Обратный шлюз получателя.','Проверь ip route на принимающем ПК.','back'))return;
+        continue;
+      }
+      if(!across||[3,5].includes(r))continue;
+      const side=j-1,edge=side?'BR':'HQ';
+      if(!tunnel&&k.local[edge].fw===false&&!check(false,edge,'Не выполнены условия пропуска ICMP между зонами.','Сверь направление и источник в паре зон. Разрешение к self не открывает транзит.','firewall'))return;
+      if(f.under){
+        if(!check(k.ospfLinks[side],link,'Соседство OSPF на транзите.','Сверь область, активацию OSPF и разрешение служебного трафика.','ospf'))return;
+        if(r>=10)continue;
+        if(s.peers.includes(side*2)){
+          if(!check(k.bgpLinks[side],edge+' ↔ PE','Сессия BGP по loopback.','Проверь достижимость обоих /32, AS и источник сессии.','bgp'))return;
+          if(!check(k.lanOrigin[side],edge,'Анонс '+s.lan[side]+' для двусторонней связи.','Сравни активную LAN и network в IPv4. Состояние Established само по себе этого не гарантирует.','announce'))return;
+        }else if(!check(k.local.BR.static&&k.local.BR.ospf,edge,'Объявление LAN-BR и маршрут по умолчанию.','Сверь таблицу маршрутов BR и включение LAN в OSPF.','back'))return;
+      }
+    }
+    if(across&&!f.under&&![3,5].includes(r)){
+      if(!check(k.transport,'HQ ↔ BR','Доступность внешних адресов.','Сверь маршруты через PE до запуска туннеля.','route'))return;
+      if(s.crypto){
+        if(!check(k.ike,'IKE',f.vti?'Параметры IKE и привязка VTI.':f.dm?'Профили Hub и Spoke.':'Зеркальные селекторы обеих площадок.',
+           f.vti?'Сверь адреса концов VTI, режим route-based и привязку шлюза.':f.dm?'Сверь NBMA, профиль и селектор GRE.':'Сравни local network на HQ с remote network на BR и наоборот. Сверь параметры IKE.','tunnel'))return;
+        if(!check(k.esp,'IPsec','Условия защиты ESP в модели.','Сравни предложение ESP, политику и привязки VPN на обоих концах.','tunnel'))return;
+        if(tunnel?.seg==='VTI'){
+          check(true,'VTI','Адрес назначения принадлежит VTI. Проверка этого участка не требует GRE или OSPF.');
+          return;
+        }
+      }
+      if(s.overlay&&!check(k.overlay,f.dm?'mGRE':f.l2?'L2TPv3':'GRE','Связность через туннель.','Сверь удалённую точку и привязки туннеля с обеих сторон.','tunnel'))return;
+      if(s.area&&r<10)check(k.adj,'OSPF','Соседство внутри туннеля.','Проверь включение OSPF на логическом интерфейсе.','ospf');
+    }
+  }
+  cross();
+  // Для нестандартной цели модель может допускать более короткий путь.
+  if(ok&&steps.some(x=>!x.pass)){
+    steps.length=1;
+    nodes.splice(1);
+    for(let i=1;i<route.length;i++){
+      const j=Math.min(path.indexOf(route[i-1]),path.indexOf(route[i]));
+      nodes.push(route[i]==='ISP'?'WAN':segments[j],route[i]);
+    }
+  }
+  if(!ok&&!steps.some(x=>!x.pass))
+    check(false,nodes.at(-1),'Двусторонняя связь для этой цели моделью не подтверждена.',
+      'Проверь маршрут к источнику, доступ к целевой сети и условия варианта. Попробуй ping по одному участку.','back');
+  if(ok)check(true,destination,'Модель подтверждает доступность. Обратный путь учтён в условиях проверки, отдельно пакеты не передавались.');
+  const failed=steps.find(x=>!x.pass);
+  packetRecord(nodes,ok,failed?failed.where+' · '+failed.note:'Ответ получен в модели',ip,{destination,steps,failedEdge});
 }

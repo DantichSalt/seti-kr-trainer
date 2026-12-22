@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#172841"><title>Практика сетей · КР № 1</title>
-<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=16"></head>
+<link rel="stylesheet" href="break.css"><link rel="stylesheet" href="stage2-ui.css?v=17"></head>
 <body>
 <header><div class="brand"><span id="nodeTop">Узел «Керосинка»</span><small>сетевой тренажёр / студентам и сочувствующим</small></div><button id="themeSwitch"></button><button id="help">Справка</button></header>
 <div role="alert" id="saveWarning" hidden>Не удалось сохранить прогресс в браузере. До перезагрузки скопируй важные команды и расчёты. Проверь свободное место и доступ к хранилищу сайта. <button type="button" id="retrySave">Повторить сохранение</button></div>
@@ -1202,19 +1202,26 @@ function parameterGuide(d,cmd){
  if(rows.length)return 'Сверь значения с таблицей: '+rows.slice(0,3).map(r=>r.join(' · ')).join('; ')+'.';
  return /^(exit|end|confirm|commit|write|enable|configure|show|exec)/.test(cmd)?'После ввода проверь приглашение консоли или вывод команды.':'Номер, имя объекта и направление сверь с условием устройства '+d.name+'. Используй то же имя во всех его привязках.';
 }
-function docLink(d,cmd,ctx=[]){
- const os=d.os,m=moduleNow(),key=[m.id,os,...ctx,cmd].join('|').replace(/\d+(?:\.\d+){3}(?:\/\d+)?/g,'IP'),page=referencePages[key]||referencePages['addr|'+key.split('|').slice(1).join('|')]||(
+function docLink(d,cmd,ctx=[],lab=false){
+ const os=d.os,key=[lab?"lab":moduleNow().id,os,...ctx,cmd].join('|').replace(/\d+(?:\.\d+){3}(?:\/\d+)?/g,'IP'),page=referencePages[key]||referencePages['addr|'+key.split('|').slice(1).join('|')]||(
  cmd==='no rule 5'?1086:cmd==='ip ospf network point-to-point'?(os==='EcoRouter'?221:831):cmd==='show ip ospf interface'?232:cmd==='show ip ospf interface gigabitethernet 1/0/2'?861:cmd==='show qos interface shapers gigabitethernet 1/0/2'?1218:cmd==='interface e0'&&os==='EcoRouter'?223:
  cmd.startsWith('pool ')?478:cmd.startsWith('ip address-range ')?466:cmd.startsWith('action source-nat pool ')?462:null);
  let url,label;
- if(os==='ALT Linux'){
-  if(cmd.startsWith('hostnamectl')){url='https://www.freedesktop.org/software/systemd/man/247/hostnamectl.html';label='systemd · hostnamectl'}
+ const section=vendorSection(os,cmd,ctx);
+ if(section)[url,label]=section;
+ else if(os==='ALT Linux'||os==='Linux'){
+  if(/^ip /.test(cmd)){url='https://github.com/iproute2/iproute2/blob/main/man/man8/ip-'+(cmd.startsWith('ip r')?'route':'address')+'.8.in';label='iproute2 · ip'}
+  else if(os==='Linux'&&!/^nmcli|^hostnamectl|^ping/.test(cmd))return '<small>Оболочка Linux · проверь установленную версию утилиты.</small>';
+  else if(cmd.startsWith('hostnamectl')){url='https://www.freedesktop.org/software/systemd/man/247/hostnamectl.html';label='systemd · hostnamectl'}
   else if(cmd==='exec bash'){url='https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html';label='GNU Bash · exec'}
   else if(cmd.startsWith('ping')){url='https://github.com/iputils/iputils/blob/master/doc/ping.xml';label='iputils · ping'}
   else{url='https://networkmanager.dev/docs/api/latest/nmcli.html';label='NetworkManager · nmcli'}
- }else{
-  url=(os==='EcoRouter'?'https://docs.rdpin.ru/EcoRouter-UserGuide.pdf':'https://docs.eltex-co.ru/download/attachments/52497571/ESR-Series_CLI_1.34.pdf')+'#page='+page;
-  label=(os==='EcoRouter'?'EcoRouterOS':'Eltex CLI 1.34')+(page?' · стр. '+page:' · руководство');if(!page)url=url.split('#')[0];
+ }else if(os==='Wireshark'){
+  url='https://www.wireshark.org/docs/dfref/';label='Wireshark · фильтры отображения';
+ }else if(os!=='Eltex vESR')return '<small>Фрагмент ЛР · платформа требует уточнения.</small>';
+ else{
+  url='https://docs.eltex-co.ru/download/attachments/52497571/ESR-Series_CLI_1.34.pdf#page='+page;
+  label='Eltex CLI 1.34'+(page?' · стр. '+page:' · руководство');if(!page)url=url.split('#')[0];
  }
  return '<details><summary>Источник</summary><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a></details>';
 }
@@ -1880,7 +1887,11 @@ function drawLabs(){
    if(e.key==='Tab'&&article.className!=='independent'&&!e.shiftKey&&text.value.trim()&&lines[s.n]?.startsWith(text.value.trim())){e.preventDefault();const token=lines[s.n].slice(text.value.trim().length).match(/^\S*\s?/)[0];text.value=text.value.trim()+token;s.draft=text.value;save();return}
    if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
    e.preventDefault();const entries=text.value.trim().split(/\n/);
-   const normalize=x=>x.trim().replace(/\s+/g,' ').toLowerCase();
+   const ecoMpls=no===18&&labPlatform(pre.previousElementSibling?.textContent||'',pre.textContent,no)==='EcoRouter';
+   const normalize=x=>{
+    const cmd=x.trim().replace(/\s+/g,' ').toLowerCase();
+    return ecoMpls&&cmd==='configure terminal'?'configure':cmd;
+   };
    let k=0;while(k<entries.length&&s.n<lines.length&&normalize(entries[k])===normalize(lines[s.n])){k++;s.n++}
    text.value=s.n===lines.length?'':entries.slice(k).join('\n');s.draft=text.value;
    status.textContent=s.n===lines.length?'Блок пройден.':text.value?'Сверь ввод со строкой '+(s.n+1)+' этого блока.'+($('labContent').className==='independent'?'':' Ожидается: '+lines[s.n])+'. '+winterMeme(lines[s.n]):'Принято. Следующая строка '+(s.n+1)+'.';update();save();
@@ -1894,7 +1905,7 @@ function packetRecord(nodes,ok,reason,ip='',extra={}){
  const exam=krTimed()||store.view==='exam';
  if(!ok&&exam){reason='Нет ответа';nodes=nodes.slice(0,1);extra={}}
 
- packetTrace={...extra,exam,nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),stage:stage(),device:current().name};pingTalk(packetTrace,ip);
+ packetTrace={...extra,ip,exam,nodes,ok,reason,serial:++packetSerial,view:store.view,module:moduleNow(),stage:stage(),device:current().name};pingTalk(packetTrace,ip);
 }
 function freePingTrace(origin,ip){
  const all=freeModule().devices.flatMap(d=>freeAddresses(d).map(a=>({...a,d})));
@@ -2246,6 +2257,8 @@ function executeFree(d,x,msg,err){
  }
  const validInterface=global&&(esr?/^interface (gigabitethernet \d+\/\d+\/\d+|loopback \d+)$/ :/^(interface e\d+|interface loopback\.\d+|port ge\d+)$/).test(x);
  const ifaceMode=st.stack.length===1&&st.stack[0].startsWith('interface ');
+ if(ifaceMode&&/^(no )?ip firewall disable$/.test(x)&&(!esr||st.stack[0].startsWith('interface loopback')))
+  return err('Эта команда межсетевого экрана vESR не поддерживается моделью в данном режиме интерфейса.');
  const standard=ifaceMode&&(/^ip address \S+$/.test(x)&&cidrOK(x.split(' ').at(-1))||/^(no shutdown|shutdown|ip firewall disable|no ip firewall disable)$/.test(x));
  const route=x.match(/^ip route (\S+) (\S+)$/);
  const staticRoute=global&&route&&cidrOK(route[1])&&ipOK(route[2]);
@@ -2263,7 +2276,7 @@ function executeFree(d,x,msg,err){
  st.candidate[key]=true;
  if(!esr)st.running={...st.candidate};
  if(validInterface||template?.branch)st.stack.push(x);
- if(mismatch&&store.view!=='exam')return msg('Адрес принят. Для этого порта в плане '+mismatch.name.slice(11)+'. Проверь связь с соседом в этой подсети.');
+ if(mismatch&&store.view!=='exam'&&!krTimed())return msg('Адрес принят. Для этого порта в плане '+mismatch.name.slice(11)+'. Проверь связь с соседом в этой подсети.');
  if(x==='shutdown')return msg('Порт выключен в конфигурации. После применения связь через этот порт прервётся.');
  if(x==='ip firewall disable'&&expected.some(o=>o.name==='no ip firewall disable'))return msg('Фильтрация отключена на этом порту. После применения межзонные правила здесь не обработают трафик.');
  return true;
@@ -2724,7 +2737,9 @@ function packetWalk(m,origin,ip,record=true){
   }
  }
  if(m.source)addIspEndpoints(m,endpoints,ip);
- const nodes=[origin.name];let reason='',failedEdge=null,srcIP='',nextHop=false;
+ const steps=[],nodes=[origin.name];let reason='',failedEdge=null,srcIP='',nextHop=false;
+ let returning=false;
+ const explain=(where,note)=>{if(record&&m.source&&!krTimed())steps.push({pass:true,where:(returning?'Ответ · ':'Запрос · ')+where,note})};
  const neighborPort=(name,p)=>links.flatMap(([a,pa,b,pb])=>a===name&&cleanPort(pa)===p?[[b,cleanPort(pb)]]:b===name&&cleanPort(pb)===p?[[a,cleanPort(pa)]]:[])[0];
  function reachable(out,other){
   const far=neighborPort(out.d.name,out.port),next=neighborPort(other.d.name,other.port);
@@ -2758,6 +2773,7 @@ function packetWalk(m,origin,ip,record=true){
     if(down){const port=down.split('|')[0].replace('interface gigabitethernet ','gi').replace('interface ','');const far=neighborPort(d.name,port);if(far)failedEdge=edgeKey(d.name,far[0]);reason=d.name+' · '+port+' выключен';return false}
     if(d.os==='ALT Linux'&&here.length&&hop&&!here.some(p=>inSubnet(hop,p.cidr))){reason='Неверный шлюз · адрес вне подключённой сети';return false}
     reason=here.length?'Нет маршрута до '+target:'Нет активного IPv4-интерфейса на '+d.name;return false}
+   explain(d.name,out.port+' · '+out.cidr+(hop===target?' · цель в своей сети, без шлюза.':' · следующий узел '+hop+' для цели '+target+'.'));
    if(!srcIP)srcIP=out.cidr.split('/')[0];
    const far=neighborPort(d.name,out.port);
    const next=endpoints.find(a=>a.d!==d&&a.cidr.split('/')[0]===hop&&reachable(out,a)&&inSubnet(out.cidr.split('/')[0],a.cidr));
@@ -2800,8 +2816,24 @@ function packetWalk(m,origin,ip,record=true){
    ok=false;reason=target.name+' · ICMP запрещён из '+from+' к self.';
   }
  }
- if(ok&&srcIP&&target){ok=walk(target,srcIP);if(!ok)reason='Обратный путь · '+reason}
- if(record){packetRecord(nodes,ok,reason,ip,{nextHop,destination:target?.name||nodes.at(-1),failedEdge})}return ok;
+ if(ok&&srcIP&&target){returning=true;ok=walk(target,srcIP);if(!ok)reason='Обратный путь · '+reason}
+ if(record){
+  if(m.source&&!krTimed()){
+   if(ok)explain(nodes.at(-1),'Получен ответ в модели. Успешный ICMP до DNS не означает, что проверено разрешение имён.');
+   else{
+    const [kind,repair]=/ICMP запрещён/.test(reason)?['firewall','Сверь доступ к self для адреса самого роутера и пару LAN → WAN для транзита.']:
+     /PAT/.test(reason)?['address','Сопоставь исходную LAN, выходную зону и пул трансляции на R1.']:
+     /Обратный/.test(reason)?['back','Проверь show ip route на обратном пути. При PAT на R2 нужен путь к пулу трансляции.']:
+     /выключен/.test(reason)?['port','Проверь состояние физического порта и привязку логического интерфейса.']:
+     /Нет активного/.test(reason)?['address','Сопоставь «Факт» с исходной таблицей. На ПК проверь активный профиль, на маршрутизаторе — применение настроек.']:
+     /шлюз/.test(reason)||nextHop&&origin.os==='ALT Linux'&&steps.length===1?['gateway','Сверь ip route с адресом шлюза. Для VRRP проверь, кто сейчас владеет VIP.']:
+     ['route','Проверь адреса обоих концов, префикс и таблицу маршрутов на последнем достигнутом устройстве.'];
+    const where=/PAT|на выходе R1/.test(reason)?'R1':/на R2/.test(reason)?'R2':nodes.at(-1);
+    steps.push({pass:false,where,note:reason,kind,repair});
+   }
+  }
+  packetRecord(nodes,ok,reason,ip,{nextHop,destination:target?.name||nodes.at(-1),failedEdge,steps})
+ }return ok;
 }
 
 function applyTheme(){
@@ -2886,7 +2918,7 @@ Object.assign(quips,{
 });
 function winterMeme(cmd){const c=cmd.toLowerCase();return pickQuip(c.includes('ospf')?'ospf':c.includes('address')?'address':c.includes('vc-id')?'vc':c.includes('interface')?'port':'typo')}
 applyTheme();
-</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=12"></script><script src="packet-theatre.js?v=14"></script><script src="kr-variants.js?v=11"></script><script src="kr2.js?v=16"></script><script src="kr-topology.js?v=16"></script><script src="kr-paper.js?v=16"></script><script src="study.js?v=15"></script><script src="workspace.js?v=15"></script><script src="coach.js?v=16"></script><script src="portal-bank.js?v=1"></script><script src="stage2-ui.js?v=15"></script><script src="christmas.js"></script><script src="flight.js?v=1"></script>
+</script><script src="break.js"></script><script src="humor-bank-v5.js"></script><script src="packet-bank.js?v=12"></script><script src="packet-theatre.js?v=14"></script><script src="kr-variants.js?v=11"></script><script src="kr2.js?v=17"></script><script src="kr-topology.js?v=17"></script><script src="kr-paper.js?v=17"></script><script src="study.js?v=17"></script><script src="workspace.js?v=15"></script><script src="coach.js?v=17"></script><script src="portal-bank.js?v=1"></script><script src="stage2-ui.js?v=17"></script><script src="christmas.js"></script><script src="flight.js?v=1"></script>
 <script>
 const pendingMenu=document.getElementById('menuLoading');
 if(pendingMenu)pendingMenu.firstChild.textContent='Не удалось запустить меню. Проверь доступность файлов тренажёра. ';

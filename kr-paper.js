@@ -302,3 +302,86 @@ function krAddressInCommand(m,d,cmd){
   }
   return '';
 }
+
+// Самостоятельный расчёт хранится отдельно от CLI, исходной таблицы и проверки КР.
+function krMathFields(a){
+  const [ip,len]=a.cidr.split('/'),bits=Number(len),span=2**(32-bits);
+  const dotted=n=>[24,16,8,0].map(shift=>(n>>>shift)&255).join('.');
+  const net=networkOf(a.cidr),base=ipNumber(k2host(net));
+  const fields=[
+    ['Маска в десятичной записи',dotted(2**32-span),'Поставь '+bits+' единиц слева, остальные биты обнули. Раздели на октеты.'],
+    ['Сеть с префиксом',net,'Обнули '+(32-bits)+' младших бит адреса. После / оставь длину префикса.']
+  ];
+  if(bits<31)fields.push(
+    ['Broadcast',dotted(base+span-1),'Прибавь к адресу сети размер блока минус один. Размер блока равен 2 в степени '+(32-bits)+'.'],
+    ['Первый доступный IP',dotted(base+1),'Сеть занята. Прибавь к ней единицу.'],
+    ['Последний доступный IP',dotted(base+span-2),'Вычти единицу из broadcast.']);
+  if(bits===32)fields.push(['IP узла без маски',ip,'У /32 один адрес. Второго конца и диапазона хостов нет.']);
+  if(a.peer&&a.via)fields.push([/^(PC|Srv)/.test(a.name)?'Шлюз узла':'IP соседа на линии',a.via,
+    'Найди другой конец в строке '+(a.peer[0]+1)+', столбце '+(a.peer[1]+1)+'. Вводи адрес без префикса.']);
+  return fields;
+}
+function krMathPanel(m,parent){
+  if(krTimed()||!m.source)return;
+  const cards=krAddressCards(m).filter(a=>cidrOK(a.cidr));
+  if(!cards.length)return;
+  const panel=deskSection(parent,'Рассчитать адреса самостоятельно');
+  panel.id='addressPractice';
+  const select=document.createElement('select'),form=document.createElement('form');
+  select.setAttribute('aria-label','Линия для расчёта');
+  cards.forEach((a,i)=>select.add(new Option(a.name+' · '+a.port+' · '+a.segment,i)));
+  panel.append(select,form);
+  const saved=slot().subnetWork||={};
+  function renderCard(index){
+    const a=cards[index],fields=krMathFields(a);
+    select.value=index;
+    const key=[a.name,a.port,a.cidr,a.via].join('|'),values=saved[key]||=[];
+    form.innerHTML='<p>Дано '+esc(a.cidr)+' · строка '+(a.cell[0]+1)+', столбец '+(a.cell[1]+1)+'. Префикс ищи в строке '+(a.prefix[0]+1)+', столбце '+(a.prefix[1]+1)+'.</p>'+
+      '<p>Сначала найди границы подсети. Первый свободный IP не обязательно является шлюзом.</p>';
+    const feedback=document.createElement('p');feedback.setAttribute('role','status');
+    const inputs=fields.map(([title],i)=>{
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.value=values[i]||'';input.autocomplete='off';input.spellcheck=false;
+      input.oninput=()=>{
+        values[i]=input.value;input.removeAttribute('aria-invalid');feedback.textContent='';save();
+      };
+      label.append(title,input);form.append(label);
+      return input;
+    });
+    const check=document.createElement('button');check.type='submit';check.textContent='Сверить расчёт';
+    form.append(check);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const missed=[];
+      inputs.forEach((input,i)=>{
+        const wrong=input.value.trim()!==fields[i][1];
+        input.setAttribute('aria-invalid',String(wrong));
+        if(wrong)missed.push(i);
+      });
+      const i=missed[0];
+      feedback.textContent=!missed.length?'Верно. Теперь реши задачу для другой линии.':
+        'Верно '+(fields.length-missed.length)+' из '+fields.length+'. '+fields[i][0]+'. '+fields[i][2]+
+        (a.peer&&i===fields.length-1&&inputs[i].value.trim()===k2host(a.cidr)?' Ты указал свой IP. Курьеру дали адрес его же квартиры.':'');
+      if(missed.length)inputs[i].focus({preventScroll:true});
+    };
+    const next=button(form,'Другая линия →',()=>renderCard((index+1)%cards.length));next.type='button';
+    const why=button(form,'Показать разбор',()=>{
+      explanation.hidden=!explanation.hidden;
+      why.textContent=explanation.hidden?'Показать разбор':'Скрыть разбор';
+    });why.type='button';
+    const explanation=document.createElement('div');explanation.hidden=true;
+    explanation.innerHTML=[krSubnetText(a.cidr),...krAddressReason(m,a)].map(x=>'<p>'+esc(x)+'</p>').join('');
+    form.append(feedback,explanation);
+  }
+  select.onchange=()=>renderCard(+select.value);
+  panel.start=()=>{
+    const guide=$('addressGuide');
+    if(guide)guide.open=false;
+    const port=portContext(current());
+    const own=a=>a.name===current().name;
+    const match=cards.findIndex(a=>own(a)&&port.match(a.port));
+    renderCard(match>=0?match:Math.max(0,cards.findIndex(own)));
+    panel.open=true;panel.scrollIntoView({block:'nearest'});
+  };
+  renderCard(0);
+}
