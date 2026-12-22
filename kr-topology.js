@@ -79,7 +79,7 @@ function photoMap(m){
     node.at=photoNodes.find(row=>row[0]===node.id).slice(3);
     const name=node.id;
     node.ports=m.rows.filter(r=>r[0]===name).map(([,p])=>[
-      name==='R2'?'e'+(1+m.ge.indexOf(p))+' → '+p+'?':p,sourceAddress(name,p)
+      name==='R2'?'E'+(1+m.ge.indexOf(p))+' → '+p+'?':p,sourceAddress(name,p)
     ]);
     if(name==='LAN')node.ports=[[m.features.vrrp||m.features.ha?'VIP':'Шлюз',m.source.rows[0][3]]];
     if(name==='Интернет')node.ports=[['DNS',m.source.dns]];
@@ -113,8 +113,8 @@ function sourcePanel(task,m){
   const controls=document.createElement('span');bar.prepend(controls);
   const more=document.querySelector('.workspaceTools menu');
   button(more,'Порты R2',()=>{
-    dial('Привязка R2 в модели','<p>На снимке видны обозначения связей. Номера ge и имена внутри CLI требуется проверить на стенде. Выбор меняет соединения и сохраняет введённую конфигурацию.</p>'+
-      ['R1','R3','ISP'].map((peer,i)=>'<p><label>e'+(i+1)+' ↔ '+peer+' · физический порт <select class="portChoice">'+['ge0','ge1','ge2','ge3'].map(p=>'<option '+(p===m.ge[i]?'selected':'')+'>'+p+'</option>').join('')+'</select></label></p>').join('')+
+    dial('Привязка R2 в модели','<p>Слева — метки линий на схеме. В списке выбери физический порт модели. В скобках указан логический интерфейс CLI для учебного примера. На реальном стенде проверь привязки. Уже введённая конфигурация останется без изменений.</p>'+
+      ['R1','R3','ISP'].map((peer,i)=>'<p><label>E'+(i+1)+' ↔ '+peer+' (CLI e'+i+') · физический порт <select class="portChoice">'+['ge0','ge1','ge2','ge3'].map(p=>'<option '+(p===m.ge[i]?'selected':'')+'>'+p+'</option>').join('')+'</select></label></p>').join('')+
       '<p id="portError" role="status"></p>',[['Закрыть']]);
     button($('dialogBody').lastChild,'Применить',()=>{
       const ports=Array.from(document.querySelectorAll('.portChoice'),x=>x.value);
@@ -133,7 +133,7 @@ function sourcePanel(task,m){
     const fields=[...$('dialogBody').querySelectorAll('[data-calc]')];
     for(const field of fields)field.oninput=()=>{
       drafts[field.dataset.calc]=field.value;
-      field.removeAttribute('aria-invalid');$('calcResult').textContent='Расчёты сохранены';save();
+      field.removeAttribute('aria-invalid');save();$('calcResult').textContent=savedOK?'Расчёты сохранены':'Сохранить не удалось. Не закрывай страницу.';
     };
     if(krTimed())return;
     button($('dialogBody').lastChild,'Сверить',()=>{
@@ -449,8 +449,12 @@ function krReport(m){
 }
 
 function krStart(seed=1,timed=false,minutes=80,ticket=Number(store.ticket)||1,course=1,drill=""){
-  const active=store.krExam&&!store.krExam.finished;
-  if(active&&!timed)return dial('Идёт экзамен','Заверши текущую попытку перед тренировкой.',[['Продолжить',()=>krStart(1,true)]]);
+  // Нельзя перезаписать попытку, пока не зафиксирован её результат.
+  const exam=store.krExam;
+  if(exam&&!exam.finished&&Date.now()>=exam.end)krTick();
+  if(exam?.finished&&!exam.logged)return krOpenResult();
+  const active=exam&&!exam.finished;
+  if(active&&!timed)return dial('Идёт экзамен','Заверши текущую попытку перед тренировкой.',[['Продолжить',krResume]]);
   if(active){
     course=store.krExam.course||1;ticket=store.krExam.ticket||3;seed=store.krExam.setId||0;
   }
@@ -571,8 +575,13 @@ function krPrep(importNow=false,inPage=false){
   krTick();
   const exam=store.krExam;
   if(!inPage)dial('Подготовка к контрольной работе №1','<div id="krSetup"></div><div id="krLessons" class="krLessons"></div>',[['Закрыть']]);
-  if(exam?.finished&&!exam.logged)return button($('krLessons'),'Итоги экзамена',()=>{$('dialog').close();krOpenResult()});
-  if(exam&&!exam.finished)return button($('krLessons'),'Продолжить экзамен',()=>{$('dialog').close();krStart(1,true)});
+  if(exam&&!exam.logged){
+    const action=button($('krLessons'),'',krResume);
+    action.id='krResume';
+    $('krSetup').innerHTML='<b>КР № '+(exam.course||1)+' · вариант '+(exam.ticket||3)+'</b><p id="attemptNotice"></p>';
+    krAttemptNotice(exam);
+    return;
+  }
   const second=store.view==='real2';
   const menu=$('krLessons');
   menu.innerHTML='<section><h3>Тренировка</h3><div id="practiceStart"></div><p>Без таймера. Настройки сохраняются. Подсказки можно открыть в любой момент.</p></section>'+
@@ -604,6 +613,22 @@ function krPrep(importNow=false,inPage=false){
   if(importNow===true)picker.original.click();
 
 }
+function krAttemptNotice(exam){
+  if(!$('krResume'))return;
+  $('krResume').textContent=exam.finished?'Итоги экзамена':'Продолжить экзамен';
+  $('attemptNotice').textContent=exam.finished?'Время истекло. Открой результат, чтобы перейти к новой попытке.':
+    'Таймер идёт и в других разделах. Осталось '+timerString(exam.end-Date.now())+'.';
+}
+function krResume(){
+  $('dialog').close();
+  const exam=store.krExam;
+  if(!exam)return;
+  if(exam.finished||Date.now()>=exam.end){
+    krTick();
+    return krOpenResult();
+  }
+  krStart(1,true);
+}
 function krOpenResult(){
   const exam=store.krExam;
   if(!exam)return;
@@ -615,8 +640,8 @@ function krTick(){
   const exam=store.krExam;
   if(!exam||exam.finished)return false;
   if($('krClock'))$('krClock').textContent=timerString(exam.end-Date.now());
-  if(Date.now()<exam.end)return false;
-  exam.finished=true;exam.timeout=true;save();
+  if(Date.now()<exam.end){krAttemptNotice(exam);return false}
+  exam.finished=true;exam.timeout=true;save();krAttemptNotice(exam);
   if(!krTimed())return false;
   $('dialog').close();render();return true;
 }
@@ -669,7 +694,7 @@ function krControls(task,m,bar){
   if(krTimed()){
     $('resetFree')?.remove();
     const clock=document.createElement('b');clock.id='krClock';clock.textContent=timerString(slot().end-Date.now());bar.append(clock);
-    button(bar,'Сдать КР',()=>dial('Завершить попытку?','Проверка оценит текущую конфигурацию.',[['Продолжить'],['Сдать',()=>{slot().finished=true;save();render()}]])).id='finish';
+    button(bar,'Сдать КР',()=>dial('Завершить попытку?','Проверка оценит текущую конфигурацию.',[['Продолжить'],['Сдать',()=>{if(krTick())return;slot().finished=true;save();render()}]])).id='finish';
     return;
   }
   if(m.drill?.mode!=='solo')button(bar,'Подсказка',()=>{}).id='hint';
@@ -742,7 +767,7 @@ function krExercise(m,i,inline){
   const r=m.source.rows,draft=slot().calculations||={},exam=krTimed();
   const topics=[
     ['Найди общий сегмент PC1 и сервера, затем проследи обе линии через R2 к ISP. Условное обозначение e на схеме и физический ge в модели могут различаться.',
-      ['Какой узел соединяет оба vESR с ISP?', 'R2','Проследи обе сети /30.'],['Какой физический порт R2 сейчас ведёт к R3?',m.ge[1],'Проверь e2 в привязках R2.']],
+      ['Какой узел соединяет оба vESR с ISP?', 'R2','Проследи обе сети /30.'],['Какой физический порт R2 сейчас ведёт к R3?',m.ge[1],'Смотри линию E2 к R3 в меню «Порты R2». Нужен физический порт ge, не имя интерфейса CLI.']],
     ['Отдели готовые узлы от тех, где нужны команды. Определи, кто выдаёт адрес, кто отвечает за перенос роли и кому нужен маршрут по умолчанию.',
       ['Какой узел уже подключён к интернету?', 'ISP','Прочитай вводную строку условия.'],['Кто получает адрес по DHCP?', 'PC1','Найди строку с требованием об аренде.']],
     ['Внеси IPv4 с префиксом. Используй первую строку общей сети и соответствующие строки транзита. Сохрани расчёт отдельно от фактической настройки.'],
@@ -780,7 +805,8 @@ function krExercise(m,i,inline){
   const [intro,...questions]=topics[i];
   const fields=i===2?m.rows.slice(0,9).map(([name,p],j)=>[name+' · '+p,krIP(m,j),'Проверь строку узла и префикс сети.','ip'+j]).concat([
     ['Шлюз PC1 и сервера',r[0][3],'Найди общий шлюз пары.','gw'],['Следующий узел R2 → ISP',r[8][3],'Сосед на внешней линии.','hop']]):questions;
-  const control=(name,j)=>'<label>'+esc(name)+' <input autocomplete="off" data-kr-answer="'+j+'" value="'+esc(draft[fields[j][3]||'q'+i+j]||'')+'"></label>';
+  const answerKey=j=>fields[j][3]||'q'+i+j;
+  const control=(name,j)=>'<label>'+esc(name)+' <input autocomplete="off" data-kr-answer="'+j+'" data-answer-key="'+answerKey(j)+'" value="'+esc(draft[answerKey(j)]||'')+'"></label>';
   const fieldsHtml='<div class="krFields">'+fields.map(([name],j)=>control(name,j)).join('')+'</div><p class="krFeedback" role="status">Черновик сохраняется локально.</p>';
   if(inline)inline.innerHTML=fieldsHtml;
   else dial(krSections[i]+' · '+krTitle(),'<p>'+esc(intro)+'</p>'+
@@ -789,7 +815,7 @@ function krExercise(m,i,inline){
     fieldsHtml,[['К стенду']]);
   const area=inline||$('dialogBody');
   const inputs=[...area.querySelectorAll('[data-kr-answer]')];
-  inputs.forEach((v,j)=>v.oninput=()=>{draft[fields[j][3]||'q'+i+j]=v.value;v.removeAttribute('aria-invalid');save();refreshParameters(m)});
+  inputs.forEach((v,j)=>v.oninput=()=>krSaveCalculation(answerKey(j),v));
   if(exam)return;
   slot().lesson=i;save();
   const bar=inline||$('dialogBody').lastChild;

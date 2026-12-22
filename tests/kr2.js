@@ -31,8 +31,11 @@
     assert(copied&&copied===q('.cmdSolution').textContent,'Копирование '+d.name);
     q('.commandTools button:nth-child(2)').click();
     assert(document.querySelectorAll('.cmdcard').length>=copied.split('\n').length,'Разбор '+t+' '+d.name);
-    $('dialog').close();
-    $('commandLine').value=copied;$('sendCmd').click();commands+=copied.split('\n').length;
+    const before=JSON.stringify(devstate(d).running);
+    $('insertConfig').click();
+    assert(!$('dialog').open&&$('commandLine').value===copied&&devstate(d).draft===copied&&
+      JSON.stringify(devstate(d).running)===before,'Вставка без выполнения '+d.name);
+    $('sendCmd').click();commands+=copied.split('\n').length;
     assert(!devstate(d).draft,'CLI '+t+' '+d.name+' '+devstate(d).draft.slice(0,40));
    }
    for(const d of m.devices){
@@ -54,12 +57,58 @@
     }
    }
    const hq=devstate(m.devices[2]),off='interface gigabitethernet 1/0/2|shutdown';
+   for(const j of [0,1]){
+     const pc=m.devices[j],options=devstate(pc).pcOptions,gw=options.gw4;
+     options.gw4=gw.replace(/\.1$/,'.222');
+     assert(k2Ping(m,pc,gw,false)&&!k2Ping(m,pc,m.source.ip[1-j],false),'Локальный ping при ошибке шлюза '+t+' '+pc.name);
+     options.gw4=gw;
+   }
    hq.running[off]=true;
    assert(!k2State(m).end&&!k2Ping(m,m.devices[0],m.source.ip[1],false),'Выключенный порт');
    delete hq.running[off];
    if(m.source.f.bgp){
     const key=Object.keys(hq.running).find(k=>k.endsWith('|network '+m.source.lan[0]));
     delete hq.running[key];assert(k2State(m).bgp&&!k2State(m).announced,'Сессия без анонса');hq.running[key]=true;
+   }
+   const pe=devstate(m.devices.find(d=>d.name==='PE')).running;
+   const show=(name,cmd)=>{
+     let output='';
+     k2Show(m,m.devices.find(d=>d.name===name),cmd,line=>output=line);
+     return output;
+   };
+   if(m.source.f.under){
+     const br=devstate(m.devices.find(d=>d.name==='BR')).running;
+     br[off]=true;
+     const state=k2State(m);
+     assert(!state.adj&&state.ospfLinks[0]&&!state.ospfLinks[1]&&state.bgpLinks[0]&&!state.bgpLinks[1],'Частичные соседства '+t);
+     assert(show('HQ','show ip ospf neighbors').includes('Full')&&show('BR','show ip ospf neighbors').includes('Down'),'OSPF '+t);
+     assert(show('PE','show ip bgp summary').includes('Established')&&k2Ping(m,m.devices[2],m.source.lo[1],false),'Доступность PE '+t);
+     assert(!show('HQ','show ip route').includes(m.source.lo[2]+'/32'),'Удалённый loopback BR '+t);
+     if(m.source.f.bfdO||m.source.f.bfdB){
+       const detail=show('PE','show bfd session detail');
+       assert(state.bfdLinks.join()==='true,false'&&show('HQ','show bfd neighbors').includes('Up')&&
+         detail.includes('Up')&&detail.includes('Down'),'Отказ одной BFD-сессии '+t);
+     }
+     delete br[off];
+     if(m.source.f.dual){
+       const key=Object.keys(pe).find(k=>k.endsWith('neighbor '+m.source.lo[2]+' activate'));
+       delete pe[key];
+       assert(k2State(m).bgpLinks.join()==='true,false'&&!k2State(m).end,'Один сосед BGP '+t);
+       pe[key]=true;
+     }
+   }
+   if(m.source.f.bgp&&!m.source.f.dual){
+     const key=Object.keys(pe).find(k=>k.endsWith('|network 10.10.10.0/24'));
+     delete pe[key];
+     assert(k2State(m).bgp&&!show('HQ','show bgp ipv4 unicast').includes('10.10.10.0/24')&&
+       !show('HQ','show ip route').includes('10.10.10.0/24')&&
+       krReport(m).some(r=>r[0].includes('префиксами')&&r[1]==='—'),'Отзыв WAN '+t);
+     pe[key]=true;
+   }
+   if(!m.source.f.dm){
+     pe['port ge2|shutdown']=true;
+     assert(!k2Actual(m,'PE','ge2')&&!show('PE','show ip route').includes('C 10.10.10.0/24')&&!k2Ping(m,m.devices[3],m.source.isp,false),'Отключённый WAN '+t);
+     delete pe['port ge2|shutdown'];
    }
    navigate('wiki');krStart(t*401,false,180,t,2);
    assert(krReport(moduleNow()).every(r=>r[1]==='✓'),'Восстановление '+t);
@@ -69,7 +118,14 @@
    navigate('home');navigate('real2');$('krLessons').firstElementChild.click();
    assert(exam===store.krExam&&krTimed(),'Таймер '+t);
    if(t%2){$('finish').click();[...document.querySelectorAll('#dialog button')].find(x=>x.textContent==='Сдать').click()}
-   else{exam.end=Date.now()-1;tick()}
+   else{
+     navigate(t===2?'real':'real2');
+     const resume=$('krResume');
+     exam.end=Date.now()-1;
+     if(t!==4){tick();assert(resume.textContent==='Итоги экзамена','Истечение в меню')}
+     resume.click();
+     assert(store.krExam===exam&&q('.krResult')&&store.krCourse===2,'Не потеряна попытка '+t);
+   }
    assert(exam.finished&&exam.logged&&store.examHistory[0].course===2&&!!exam.timeout===(t%2===0),'Сдача '+t);
    $('repeat').click();assert(store.view==='real2','Повтор');
   }

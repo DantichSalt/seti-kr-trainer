@@ -102,6 +102,15 @@
         }
         $('stepCheck').click();
         assert(!$('dialog').open&&q('#stepQuiz input')&&!$('stepQuiz').hidden,'Встроенная проверка '+section+i);
+        if(i===2&&section==='real'){
+          q('button[data-sheet=draft]').click();
+          const answer=q('#stepQuiz [data-answer-key=ip0]'),cell=q('[data-draft=ip0]');
+          answer.value='старое';answer.dispatchEvent(new Event('input',{bubbles:true}));
+          assert(cell.value===answer.value,'Ответ попал в таблицу');
+          cell.value='новое';cell.dispatchEvent(new Event('input',{bubbles:true}));
+          assert(answer.value===cell.value&&slot().calculations.ip0===cell.value,'Черновик и самопроверка совпадают');
+          q('button[data-sheet=source]').click();
+        }
         if(i===4&&section==='real2'){
           const field=q('#stepQuiz input');
           for(const [ip,wrong] of [['10.10.10.2','true'],['10.10.10.1','false']]){
@@ -187,6 +196,20 @@
     q('button[data-sheet=draft]').click();
     assert(all('[data-draft]').every(x=>!x.value),'Чистая попытка');
     slot().end=Date.now()-1;tick();$('repeat').click();
+    navigate('real');
+    $('startTraining').click();
+    const line=$('commandLine');
+    line.value='мой черновик';line.dispatchEvent(new Event('input',{bubbles:true}));
+    $('hint').click();q('.coachHint button').click();q('.coachCmd button').click();
+    $('insertConfig').click();
+    assert($('dialog').open&&line.value==='мой черновик','Вставка не затирает ввод');
+    $('dialog').close();
+    const write=Storage.prototype.setItem;
+    try{
+      Storage.prototype.setItem=()=>{throw new DOMException('quota','QuotaExceededError')};
+      save();assert(!$('saveWarning').hidden&&!savedOK,'Предупреждение о заполнении хранилища');
+    }finally{Storage.prototype.setItem=write}
+    $('retrySave').click();assert($('saveWarning').hidden&&savedOK,'Повторное сохранение');
     navigate('home');
     assert(!errors.length,errors.join(' / '));
     return 'OK · '+innerWidth+' × '+innerHeight+' · вкладки, панели, масштаб, план, профиль и экзамен';

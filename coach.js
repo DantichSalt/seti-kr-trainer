@@ -216,19 +216,30 @@ function commandCheck(plan,cmd,ctx,next){
   }
   return '';
 }
+function selectConfig(text,root){
+  let area=root.querySelector('.copyFallback');
+  if(!area){
+    area=document.createElement('textarea');
+    area.readOnly=true;area.className='copyFallback';
+    area.setAttribute('aria-label','Команды для ручного копирования');
+    root.querySelector('.commandTools').after(area);
+  }
+  area.value=text;area.focus();area.select();
+  return area;
+}
 async function copyConfig(text,status,root){
+  status.textContent='Копирование…';
   try{
     await navigator.clipboard.writeText(text);
     status.textContent='Скопировано';
   }catch{
-    const area=document.createElement('textarea');
-    area.readOnly=true;area.value=text;area.className='copyFallback';area.setAttribute('aria-label','Команды для ручного копирования');
-    root.querySelector('.copyFallback')?.remove();
-    root.querySelector('.commandTools').after(area);area.focus();area.select();
+    // Пользователь мог закрыть окно или уже перейти к другому устройству.
+    if(!status.isConnected||!$('dialog').open)return;
+    const area=selectConfig(text,root);
     let ok=false;
     try{ok=document.execCommand('copy')}catch{}
     if(ok)area.remove();
-    status.textContent=ok?'Скопировано':'Браузер ограничил копирование. Текст выделен, нажми ⌘C или Ctrl+C.';
+    status.textContent=ok?'Скопировано':'Текст выделен. Нажми ⌘C или Ctrl+C.';
   }
 }
 function commandWindow(plan){
@@ -237,13 +248,33 @@ function commandWindow(plan){
   if(!plan.lab){
     const s=stage();s.helped=true;(s.answersViewed||={})[d.name]=true;save();
   }
-  const text=lines.join('\n');
+  const text=(lines.length?lines:checks).join('\n');
   dial('Команды · '+d.name,'<div class="commandTools"></div><div class="commandPage"></div>',[['Закрыть']]);
   const root=$('dialogBody'),tools=root.querySelector('.commandTools'),body=root.querySelector('.commandPage');
   const status=document.createElement('span');status.setAttribute('role','status');
-  button(tools,lines.length?'Копировать блок команд':'Копировать проверки',()=>copyConfig(lines.length?text:checks.join('\n'),status,root));
+  button(tools,lines.length?'Копировать блок команд':'Копировать проверки',()=>copyConfig(text,status,root));
   let expanded=false;
   const toggle=button(tools,'Объяснить команды',()=>{expanded=!expanded;paint();$('dialog').scrollTop=0});
+  if(!plan.lab&&$('commandLine')){
+    const editor=$('commandLine');
+    const insert=button(tools,'Вставить в терминал',()=>{
+      if(!editor.isConnected||!coachingAllowed()||current().name!==d.name)return;
+      if(editor.value&&editor.value!==text){
+        status.textContent='В терминале уже есть ввод. Сохрани его или очисти строку перед вставкой.';
+        return;
+      }
+      $('dialog').close();
+      editor.value=text;
+      editor.setSelectionRange(text.length,text.length);
+      editor.dispatchEvent(new Event('input',{bubbles:true}));
+      editor.focus();
+    });
+    insert.id='insertConfig';
+    insert.title='Поместить текст в строку ввода без выполнения. Для запуска нажми Enter.';
+  }
+  button(tools,'Выделить текст',()=>{
+    selectConfig(text,root);status.textContent='Нажми ⌘C или Ctrl+C.';
+  });
   tools.append(status);
   button(tools,'×',()=>$('dialog').close()).setAttribute('aria-label','Закрыть окно команд');
   function paint(){

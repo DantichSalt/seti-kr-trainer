@@ -757,3 +757,6 @@ footer{color:#191919}
  .guidedSource td:first-child,.guidedSource th:first-child{position:sticky;left:0;background:var(--paper);color:var(--ink);z-index:1}
  .guidedSource th:first-child{z-index:2;background:var(--head)}
 }
+
+#saveWarning{padding:6px 10px;background:#fff2b0;color:#361800;border:2px solid #884800;font:14px/1.35 Arial}
+#saveWarning[hidden]{display:none}

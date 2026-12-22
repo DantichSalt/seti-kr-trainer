@@ -222,11 +222,13 @@ function k2Actual(m,n,p){
   if(n==='ISP')return p==='WAN'?m.source.isp+'/24':'';
   const dev=m.devices.find(d=>d.name===n);
   if(!dev)return '';
+  const running=devstate(dev).running;
   const iface=p==='lo1'?'loopback 1':p;
   const ip=freeAddresses(dev).find(a=>a.port===iface)?.ip;
   if(ip)return ip;
   const key=p.replace(/^(gre|vti)1$/,'tunnel $1 1');
-  return Object.keys(devstate(dev).running).find(x=>x.startsWith(key+'|ip address '))?.split(' ').at(-1)||'';
+  if(running[key+'|shutdown'])return '';
+  return Object.keys(running).find(x=>x.startsWith(key+'|ip address '))?.split(' ').at(-1)||'';
 }
 // Сравниваем ссылки на объекты, а не произвольное локальное имя.
 function k2Comparable(m,d,cfg){
@@ -287,25 +289,53 @@ function k2State(m){
   }
   const both=['HQ','BR'],ok=(n,k)=>local[n][k]!==false,all=k=>K2_SITES.every(n=>ok(n,k));
   const links=both.map((n,j)=>addr[3+2*j]&&addr[6+j]);
-  const lans=both.map((n,j)=>addr[j]&&addr[2+2*j]&&devstate(m.devices[j]).pcOptions?.gw4===ip[2+2*j]&&ok(n,'zones'));
+  const localLans=both.map((n,j)=>addr[j]&&addr[2+2*j]&&ok(n,'zones'));
+  const lans=localLans.map((up,j)=>up&&devstate(m.devices[j]).pcOptions?.gw4===ip[2+2*j]);
+  // У каждого транзита своё соседство. Наличие сессии ещё не означает обмен префиксами.
+  const s=m.source;
   const transit=links.every(Boolean)&&both.every(n=>ok(n,'zones'));
-  const transport=transit&&(f.under?all('ospf'):[0,1].every(j=>cfg[both[j]]['ip route '+ip[5-2*j]+'/32 '+ip[6+j]]));
-  const ospf=f.under&&transport;
-  const session=n=>m.plans[n].groups.find(g=>g.key==='bgp').entries.every(e=>/bfd |fall-over bfd|\|network |route-reflector-client|client-to-client/.test(e.key)||cfg[n][e.key]);
-  const bgp=f.bgp&&m.source.peers.every(j=>{
-    const n=K2_SITES[j];
-    return links[j/2]&&addr[10+j]&&addr[11]&&ok(n,'zones')&&session(n)&&session('PE')&&
-      (f.under?ok(n,'ospf')&&ok('PE','ospf'):cfg[n]['ip route '+m.source.lo[1]+'/32 '+ip[6]]&&cfg.PE['ip route '+m.source.lo[0]+'/32 '+ip[3]]);
+  const ospfLinks=both.map((n,j)=>!!(f.under&&links[j]&&ok(n,'zones')&&
+    m.plans[n].groups.find(g=>g.key==='ospf').entries.every(({key})=>
+      key.startsWith('interface loopback')||key.startsWith('interface gigabitethernet 1/0/1')||cfg[n][key])&&
+    cfg.PE['router ospf 1']&&cfg.PE['router ospf 1|ospf router-id '+s.lo[1]]&&
+    cfg.PE['router ospf 1|network '+networkOf(rows[6+j][2])+' area '+s.area]));
+  const ospf=ospfLinks.every(Boolean);
+  const transport=f.under?ospf:transit&&both.every((n,j)=>cfg[n]['ip route '+ip[5-2*j]+'/32 '+ip[6+j]]);
+  const loAdvertised=K2_SITES.map((n,i)=>!!(f.under&&addr[10+i]&&(n==='PE'?
+    cfg.PE['router ospf 1|network '+s.lo[1]+'/32 area '+s.area]:
+    m.plans[n].groups.find(g=>g.key==='ospf').entries.filter(e=>e.key.startsWith('interface loopback')).every(e=>cfg[n][e.key]))));
+  const ospfPath=(a,b)=>ospfLinks.slice(Math.min(a,b),Math.max(a,b)).every(Boolean);
+  const session=(n,j)=>m.plans[n].groups.find(g=>g.key==='bgp').entries.every(({key})=>{
+    if(/bfd |fall-over bfd|\|network |route-reflector-client|client-to-client/.test(key))return true;
+    const remote=key.match(/\|neighbor ([\d.]+)(?: |\|)/)?.[1];
+    if(n==='PE'&&remote&&remote!==s.lo[j])return true;
+    return !!cfg[n][key];
   });
-  const announced=bgp&&m.source.peers.every(j=>cfg[K2_SITES[j]]['router bgp '+m.source.as[j]+'|address-family ipv4 unicast|network '+m.source.lan[j/2]]&&addr[2+j])&&
-    (!f.rr||['bgp client-to-client reflection','neighbor CLIENTS route-reflector-client'].every(x=>cfg.PE['router bgp '+m.source.as[1]+'|'+x]));
-  const bfd=f.bfdO?ospf&&all('bfd'):f.bfdB&&bgp&&m.devices.every(d=>m.plans[d.name].groups.filter(g=>g.key==='bgp').every(g=>g.entries.filter(e=>/bfd /.test(e.key)||e.key.endsWith('fall-over bfd')).every(e=>cfg[d.name][e.key])));
+  const bgpLinks=both.map((n,j)=>!!(s.peers?.includes(2*j)&&links[j]&&addr[10+2*j]&&addr[11]&&
+    ok(n,'zones')&&session(n,2*j)&&session('PE',2*j)&&
+    (f.under?ospfLinks[j]&&loAdvertised[j*2]&&loAdvertised[1]:
+      cfg[n]['ip route '+s.lo[1]+'/32 '+ip[6+j]]&&cfg.PE['ip route '+s.lo[j*2]+'/32 '+ip[3+j*2]])));
+  const bgp=f.bgp&&s.peers.every(j=>bgpLinks[j/2]);
+  const network=(i,prefix)=>!!cfg[K2_SITES[i]]['router bgp '+s.as[i]+'|address-family ipv4 unicast|network '+prefix];
+  const reflect=!f.rr||['bgp client-to-client reflection','neighbor CLIENTS route-reflector-client'].every(x=>cfg.PE['router bgp '+s.as[1]+'|'+x]);
+  const lanOrigin=s.lan.map((v,j)=>!!(s.peers?.includes(2*j)&&addr[2+2*j]&&network(2*j,v)));
+  const wanOrigin=!!(f.bgp&&!f.dual&&addr[8]&&network(1,networkOf(s.wan)));
+  const learnsLan=(i,j)=>lanOrigin[j]&&bgpLinks[j]&&(i===1||i!==2*j&&reflect&&bgpLinks[i/2]);
+  const announced=bgp&&reflect&&s.peers.every(j=>lanOrigin[j/2]);
+  const bfdLinks=both.map((n,j)=>{
+    if(f.bfdO)return !!(ospfLinks[j]&&ok(n,'bfd')&&cfg.PE['router ospf 1|bfd all-interfaces']&&
+      m.plans.PE.groups.find(g=>g.key==='bfd').entries.filter(e=>e.key.startsWith('interface e'+j+'|')).every(e=>cfg.PE[e.key]));
+    if(!f.bfdB||!bgpLinks[j])return false;
+    return [n,'PE'].every(u=>m.plans[u].groups.find(g=>g.key==='bgp').entries
+      .filter(e=>e.key.includes('fall-over bfd')||e.key.startsWith('bfd multihop-peer '+s.lo[2*j]+' ')).every(e=>cfg[u][e.key]));
+  });
+  const bfd=f.bfdO?bfdLinks.every(Boolean):f.bfdB&&s.peers.every(j=>bfdLinks[j/2]);
   const ike=!!m.source.crypto&&transport&&all('ike')&&all('vti')&&(!f.dm||addr[11]&&both.every(n=>ok(n,'static')));
   const esp=ike&&all('esp');
   const overlay=transport&&(f.l2?all('l2'):f.dm?esp&&all('dm'):f.gre?all('gre')&&(!f.vti||esp):false);
   const adj=ospf||!f.l2&&overlay&&all('ospf');
-  const across=transport&&all('fw')&&(f.under?adj&&announced&&(f.dual||ok('BR','static')):f.l2?overlay:f.policy?esp&&both.every(n=>ok(n,'static')):adj);
-  return {local,steps,addr,lans,links,transport,adj,bgp,announced,bfd,ike,esp,overlay,across,end:across&&lans.every(Boolean)};
+  const across=transport&&all('fw')&&(f.under?adj&&announced&&(f.dual||ok('BR','static')&&ok('BR','ospf')):f.l2?overlay:f.policy?esp&&both.every(n=>ok(n,'static')):adj);
+  return {local,steps,addr,localLans,lans,links,bfdLinks,transport,adj,ospfLinks,ospfPath,loAdvertised,bgpLinks,lanOrigin,wanOrigin,learnsLan,bgp,announced,bfd,ike,esp,overlay,across,end:across&&lans.every(Boolean)};
 }
 function k2Report(m){
   const k=k2State(m),f=m.source.f,out=[];
@@ -314,7 +344,7 @@ function k2Report(m){
   add('PE ↔ ISP',k.addr[8]&&devstate(m.devices.find(d=>d.name==='PE')).running['ip route 0.0.0.0/0 '+m.source.isp],'Сверь WAN и маршрут по умолчанию.');
   add('HQ ↔ PE ↔ BR',k.transport,'Проверь оба /30, доступ к self и обратный маршрут.');
   if(f.bgp)add(f.rr?'iBGP и отражение префиксов':'eBGP по loopback',k.bgp,'Проверь /32 в обе стороны, AS, источник и активацию IPv4.');
-  if(f.bgp)add('Обмен префиксами LAN',k.announced,'Сессия может быть установлена без анонсов. Проверь локальный маршрут, network и отражение на RR.');
+  if(f.bgp)add(f.dual?'Обмен префиксами LAN':'Обмен префиксами LAN-HQ и WAN',k.announced&&(f.dual||k.wanOrigin),'Сессия может быть установлена без анонсов. Проверь локальный маршрут, network и отражение на RR.');
   if(f.bfdO||f.bfdB)add('BFD и клиент',k.bfd,'Проверь оба конца и привязку протокола к BFD.');
   if(m.source.crypto){
     add('IKE SA',k.ike,'Проверь транспорт, адреса сторон, PSK и набор алгоритмов.');
@@ -336,8 +366,11 @@ function k2Ping(m,d,ip,record){
     nodes=line.slice(Math.min(a,b),Math.max(a,b)+1);
     if(a>b)nodes.reverse();
     const l=Math.min(a,b),h=Math.max(a,b);
-    ok=[k.lans[0],k.links[0],k.links[1],k.lans[1]].slice(l,h).every(Boolean);
-    if(l<2&&h>2)ok=ok&&(r>=13?k.overlay:[3,5].includes(r)?k.transport:k.across);
+    // В своей подсети ПК обращается к соседу напрямую, даже при неверном шлюзе.
+    const lan=(l===0&&h===1&&(r===0||r===2))||(l===3&&h===4&&(r===1||r===4))?k.localLans:k.lans;
+    ok=[lan[0],k.links[0],k.links[1],lan[1]].slice(l,h).every(Boolean);
+    if(s.f.under&&r>=10&&r<13&&a>=1&&a<=3)ok=ok&&k.ospfPath(a-1,b-1)&&k.loAdvertised[b-1];
+    else if(l<2&&h>2)ok=ok&&(r>=13?k.overlay:[3,5].includes(r)?k.transport:k.across);
     else if(r>=10)ok=ok&&(r>=13?k.overlay:s.f.under?k.adj:
       s.f.dm?to==='PE'&&k.local[n].static:k.local[n].static&&k.local[to].static);
     else if(h-l>1)ok=false;
@@ -349,25 +382,35 @@ function k2Ping(m,d,ip,record){
 function k2Show(m,d,x,msg){
   const n=d.name,s=m.source;
   if(!x.startsWith('show ')||x==='show running-config'||!m.plans[n].checks.includes(x))return false;
-  const k=k2State(m),status=(b,yes)=>b?yes:'Down';
+  const k=k2State(m),status=(b,yes)=>b?yes:'Down',i=K2_SITES.indexOf(n);
+  const neighbors=(links,yes,ospf=false)=>(ospf?[0,2]:s.peers).filter(j=>i===1||i===j)
+    .map(j=>{
+      const peer=ospf&&yes==='Up'?s.ip[i===1?3+j:6+j/2]:s.lo[i===1?j:1];
+      return K2_SITES[j]+' ↔ PE · '+peer+' · '+status(links[j/2],yes);
+    }).join('\n');
+  const wan=networkOf(s.wan),learnsWan=i===0&&k.bgpLinks[0]&&k.wanOrigin;
   const cfg=Object.keys(devstate(d).running);
   let result='';
   if(x==='show ip route'){
     const routes=freeAddresses(d).map(a=>'C '+networkOf(a.ip)+' '+a.port).concat(cfg.filter(c=>c.startsWith('ip route ')).map(c=>'S '+c.slice(9)));
-    if(s.f.bgp&&!s.f.dual&&n==='HQ'&&k.bgp&&k.addr[8]&&devstate(m.devices.find(v=>v.name==='PE')).running['router bgp '+s.as[1]+'|address-family ipv4 unicast|network 10.10.10.0/24'])routes.push('B 10.10.10.0/24 via '+s.lo[1]);
+    if(learnsWan)routes.push('B '+wan+' via '+s.lo[1]);
     for(const [u,p,c] of m.rows.slice(13))if(n===u&&k2Actual(m,n,p)===c&&(p==='vti1'?k.esp:k.overlay))routes.push('C '+networkOf(c)+' '+p);
-    if(k.adj&&s.f.under)routes.push(...s.lo.filter((v,i)=>K2_SITES[i]!==n).map(v=>'O '+v+'/32'));
+    if(s.f.under)s.lo.forEach((v,j)=>{
+      if(i!==j&&k.loAdvertised[j]&&k.ospfPath(i,j))routes.push('O '+v+'/32');
+    });
     s.lan.forEach((v,j)=>{
-      const owner=j?'BR':'HQ';
-      if(n===owner||!k.addr[j*2+2])return;
-      if(k.announced&&s.peers.includes(j*2)&&(n==='PE'||s.f.dual))routes.push('B '+v+' via '+(n==='PE'||s.f.rr?s.lo[j*2]:s.lo[1]));
-      if(k.adj&&(s.f.under?!s.f.dual&&j:s.f.dm||n!=='PE'))routes.push('O '+v);
+      if(i===2*j||!k.addr[j*2+2])return;
+      if(k.learnsLan(i,j))routes.push('B '+v+' via '+(n==='PE'||s.f.rr?s.lo[j*2]:s.lo[1]));
+      if(s.f.under?!s.f.dual&&j&&k.local.BR.ospf&&k.ospfPath(i,2):k.adj&&(s.f.dm||n!=='PE'))routes.push('O '+v);
     });
     result=routes.join('\n')||'Нет маршрутов';
-  }else if(x.includes('ospf'))result='Area '+s.area+' · '+status(k.adj,'Full');
-  else if(x.includes('bfd'))result='BFD · '+status(k.bfd,'Up')+' · '+(s.f.bfdO?'OSPF':'BGP');
-  else if(x==='show ip bgp'||x==='show bgp ipv4 unicast')result=k.announced?s.peers.map(j=>s.lan[j/2]).concat(!s.f.dual&&k.addr[8]?['10.10.10.0/24']:[]).join('\n'):'Обмен префиксами не подтверждён';
-  else if(x.includes('bgp'))result='BGP · '+status(k.bgp,'Established')+(k.bgp?' · '+(n==='PE'?s.peers.map(i=>s.lo[i]):[s.lo[1]]).join(', '):'');
+  }else if(x.includes('ospf'))result='Area '+s.area+' · '+(s.f.under?neighbors(k.ospfLinks,'Full',true):status(k.adj,'Full'));
+  else if(x.includes('bfd'))result='BFD · '+(s.f.bfdO?'OSPF':'BGP')+' · '+neighbors(k.bfdLinks,'Up',s.f.bfdO);
+  else if(x==='show ip bgp'||x==='show bgp ipv4 unicast'){
+    const prefixes=s.lan.filter((v,j)=>i===j*2?k.lanOrigin[j]:k.learnsLan(i,j));
+    if(learnsWan||i===1&&k.wanOrigin)prefixes.push(wan);
+    result=prefixes.join('\n')||'Обмен префиксами не подтверждён';
+  }else if(x.includes('bgp'))result='BGP · '+neighbors(k.bgpLinks,'Established');
   else if(x.includes('ike'))result='IKE SA · '+status(k.ike,'ESTABLISHED');
   else if(x.includes('ipsec'))result='IPsec SA · '+status(k.esp,'INSTALLED');
   else if(x.includes('qos'))result=k.local.HQ.qos?'DSCP 46 → 8 · TX '+s.qos.out+' · RX '+s.qos.in:'Карта или лимит не настроены';
@@ -400,8 +443,8 @@ function k2Map(m){
     const idx=['HQ-PE','PE-BR'].indexOf(node.id);
     if(idx!==-1){
       node.ports.push(['Линия',k.links[idx]?'IP ✓':'IP —']);
-      if(s.f.under)node.ports.push(['OSPF',k.adj?'Full':'—']);
-      if(s.peers?.includes(idx*2))node.ports.push(['BGP',k.bgp?'Established':'—']);
+      if(s.f.under)node.ports.push(['OSPF',k.ospfLinks[idx]?'Full':'Down']);
+      if(s.peers?.includes(idx*2))node.ports.push(['BGP',k.bgpLinks[idx]?'Established':'Down']);
     }
     if(node.id==='ISP')node.ports.push(['INTERNET','—']);
   }

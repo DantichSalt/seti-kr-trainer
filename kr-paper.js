@@ -63,6 +63,18 @@ function krWorking(m){
   });
   return '<div class="tabler"><table><thead><tr><th>Узел</th><th>Порт</th><th>Мой IP / префикс</th><th>Мой шлюз / next-hop</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 }
+// В черновике, вопросах и ручной сверке используется один ответ.
+function krSaveCalculation(key,source){
+  (slot().calculations||={})[key]=source.value;
+  for(const field of document.querySelectorAll('#workspaceAddresses [data-draft],#stepQuiz [data-answer-key],#dialog[open] [data-answer-key]')){
+    if((field.dataset.draft||field.dataset.answerKey)!==key)continue;
+    if(field!==source)field.value=source.value;
+    field.removeAttribute('aria-invalid');
+    const feedback=field.closest('.krFields')?.parentElement.querySelector('.krFeedback');
+    if(feedback)feedback.textContent='Ответ изменён. Нажми «Сверить» для новой проверки.';
+  }
+  save();
+}
 function krAddressViews(m,host){
   const toolbar=host.querySelector('.paperTabs');
   for(const [id,title] of [['source','Исходная'],['draft','Мои расчёты'],['live','Факт']]){
@@ -72,9 +84,7 @@ function krAddressViews(m,host){
   host.dataset.sheet='source';
   host.addEventListener('input',e=>{
     const key=e.target.dataset.draft;if(!key)return;
-    (slot().calculations||={})[key]=e.target.value;
-    for(const field of host.querySelectorAll('[data-draft]'))if(field!==e.target&&field.dataset.draft===key)field.value=e.target.value;
-    save();
+    krSaveCalculation(key,e.target);
   });
   refreshPaper(m,host);
 }
@@ -175,7 +185,8 @@ function krAddressReason(m,a){
   const eco=m.kr2?a.name==='PE'&&!source.f.dm:a.name==='R2';
   if(eco&&!loop){
     const logical=m.kr2?row-6:m.ge.indexOf(a.port);
-    lines.push('Порт '+a.port+' связан через service-instance с e'+logical+'. Адрес назначают на e'+logical+'.');
+    const label=m.kr2?'':'E'+(logical+1)+' — метка линии на схеме. ';
+    lines.push(label+'В учебном примере физический порт '+a.port+' связывают через service-instance с e'+logical+'. IP назначают на логический интерфейс e'+logical+'.');
   }
   if(a.name==='ISP')lines.push('Провайдер уже настроен. С этой стороны линии взят шлюз для '+(m.kr2?'PE':'R2')+' — '+own+'. Отдельно настраивать ISP не нужно.');
   else if(loop)lines.push('Это логический адрес самого '+a.name+'. Он не указывает на соседа. Для Router ID по условию берут '+own+' без /32.');
