@@ -13,6 +13,7 @@ const K2_NODES=[['PC-HQ','pc','ALT Linux',0,0],['PC-BR','pc','ALT Linux',4,0],
 const K2_SITES=['HQ','PE','BR'];
 const k2host=x=>x.split('/')[0];
 function k2Data(seed,ticket){
+  if(seed==='photo'&&ticket===1)return k2PhotoData();
   if(!Number.isInteger(seed)||seed<1||seed>4096||!Number.isInteger(ticket)||!K2_TOPICS[ticket])throw Error('Проверь вариант и номер набора (1–4096)');
   const n=seed-1,a=n>>8,c=n%256,oct=i=>(c+i)%256;
   const lan=[0,1].map(i=>n?'10.'+(32+2*a+i)+'.'+c+'.':'192.168.'+(i?30:10)+'.');
@@ -68,9 +69,9 @@ function k2Data(seed,ticket){
   return d;
 }
 function k2Module(d){
-  const nodes=K2_NODES.map(n=>n[0]==='PE'&&d.f.dm?['PE','router','vESR · Hub',2,2]:n);
-  const links=d.rows.slice(0,10).map(([name,p,,seg])=>[name,p,seg,'L2']);
-  links.push(['ISP','INTERNET','INTERNET','L2']);
+  const nodes=K2_NODES.filter(n=>!d.photo||!['WAN','ISP','INTERNET'].includes(n[0])).map(n=>n[0]==='PE'&&d.f.dm?['PE','router','vESR · Hub',2,2]:n);
+  const links=d.rows.slice(0,d.photo?8:10).map(([name,p,,seg])=>[name,p,seg,'L2']);
+  if(!d.photo)links.push(['ISP','INTERNET','INTERNET','L2']);
   const ids=nodes.map(n=>n[0]);
   const devices=['PC-HQ','PC-BR',...K2_SITES].map(n=>{
     const pc=n.startsWith('PC'),eco=n==='PE'&&!d.f.dm;
@@ -98,23 +99,36 @@ function k2Build(s,d){
   }
   if(i<0){
     const j=n==='PC-HQ'?0:1;
-    part('addr','Профиль '+n+' · ens19','Из строки '+(j+1)+' возьми адрес с префиксом. Шлюз — LAN-порт своего маршрутизатора. Активация профиля устанавливает локальный маршрут.','nmcli device show ens19',
+    part('addr','Профиль '+n+' · ens19',s.photo?'Соедини адрес ПК из последнего столбца с длиной префикса из второго. Шлюз — адрес маршрутизатора из четвёртого.':'Из строки '+(j+1)+' возьми адрес с префиксом. Шлюз — LAN-порт своего маршрутизатора. Активация профиля устанавливает локальный маршрут.','nmcli device show ens19',
       'hostnamectl set-hostname '+n,nm(rows[j][2],rows[j][4]),'nmcli con up static');
-    checks.push('ip route','ping -c 4 '+rows[j][4],'ping -c 4 '+ip[1-j]);
+    checks.push('ip route','ping -c 4 '+rows[j][4],...(s.photo?[]:['ping -c 4 '+ip[1-j]]));
     return {tree,groups,checks};
   }
   const zone=s.zones.includes(n),proto=(id,p,...rest)=>rule(id,'match protocol '+p,...rest,'action permit');
   const port=(j,role,...more)=>gi('1/0/'+j,'ip address '+rows[role][2],...more);
   part('addr','Имя, Loopback и физические порты',eco?
-    'На PE геометрия схемы определяет сторону. ge0 смотрит на HQ, ge1 на BR, ge2 на ISP. Untagged service-instance связывает физический порт с e0, e1 или e2. Адрес живёт на логическом интерфейсе.':
+    s.photo?'Первый порт PE подключён к HQ, второй к BR. Для модели это ge0 и ge1. Третий порт в этом задании не используется.':'На PE геометрия схемы определяет сторону. ge0 смотрит на HQ, ge1 на BR, ge2 на ISP. Untagged service-instance связывает физический порт с e0, e1 или e2. Адрес живёт на логическом интерфейсе.':
     pe?'Порты 1, 2 и 3 ведут к HQ, BR и ISP. Loopback PE даёт единый адрес Hub, доступный с обеих сторон.':
     'gi1/0/1 смотрит в LAN, gi1/0/2 — на PE. На /30 есть ровно два хоста. Не назначай себе адрес соседа. Loopback /32 идентифицирует узел независимо от состояния LAN.',
     'show running-config','hostname '+n,b(eco?'interface loopback.1':'interface loopback 1','ip address '+lo[i]+'/32'),
-    ...(eco?[0,1,2].flatMap(j=>[b('interface e'+j,'ip address '+rows[j+6][2]),
+    ...(eco?(s.photo?[0,1]:[0,1,2]).flatMap(j=>[b('interface e'+j,'ip address '+rows[j+6][2]),
       b('port ge'+j,b('service-instance ge'+j+'/e'+j,'encapsulation untagged','connect ip interface e'+j))]):
       pe?[1,2,3].map(j=>port(j,j+5,'ip firewall disable')):
       [port(1,2+2*side,...(zone?[]:['ip firewall disable'])),port(2,3+2*side,...(zone?[]:['ip firewall disable']))]));
-  if(zone){
+  if(zone&&s.photo){
+    const from='match source-address object-group network LAN_NET';
+    const bgp='match destination-port object-group BGP_TCP';
+    const self=()=>[proto(10,'icmp'),proto(20,'ospf'),proto(30,'tcp',bgp)];
+    part('zones','Зоны HQ и вход на сам маршрутизатор',
+      'Входящие Hello и соединения к loopback адресованы самому HQ. Проверь WAN → self после включения фильтрации.',
+      'show running-config',z('LAN'),z('WAN'),og('BGP_TCP',179),
+      b('object-group network LAN_NET','ip prefix '+lan[0]),zonePort(1,'LAN'),zonePort(2,'WAN'),
+      zp('LAN','self',...self()),zp('WAN','self',...self()));
+    part('fw','Политики между зонами HQ',
+      'Проверь источник LAN_NET и порядок правил. Локальный BGP проверяется отдельно от требования пропустить TCP 179 транзитом.',
+      'show running-config',zp('LAN','WAN',proto(10,'icmp',from),proto(20,'ospf',from),proto(30,'tcp',from,bgp)),
+      zp('WAN','LAN',proto(10,'icmp'),rule(100,'action deny log')));
+  }else if(zone){
     const ctrl=[proto(10,'icmp')];
     if(f.under||f.gre)ctrl.push(proto(20,'ospf'));
     if(f.under)ctrl.push(proto(30,'tcp'));
@@ -131,7 +145,8 @@ function k2Build(s,d){
   }
   function zonePort(j,name){return gi('1/0/'+j,'security-zone '+name,'no ip firewall disable')}
   const routes=[];
-  if(pe)routes.push('ip route 0.0.0.0/0 '+s.isp);
+  if(s.photo){/* В этом задании нет статических маршрутов. */}
+  else if(pe)routes.push('ip route 0.0.0.0/0 '+s.isp);
   else if(!f.under){
     routes.push('ip route '+remote+'/32 '+via);
     if(f.dm||side===0&&f.bgp)routes.push('ip route '+lo[1]+'/32 '+via);
@@ -144,10 +159,11 @@ function k2Build(s,d){
     'Транспорт должен работать ещё до появления туннеля. Для удалённой точки выбери физического соседа PE на том же /30. Никогда не направляй внешний адрес туннеля внутрь него.','show ip route',...routes);
   const ospfIf=['ip ospf instance 1','ip ospf area '+s.area,'ip ospf'];
   if(f.under||f.dm||!pe&&f.gre){
-    const ospf=eco?[b('router ospf 1','ospf router-id '+lo[i],...[6,7,11].map(j=>'network '+networkOf(rows[j][2])+' area '+s.area))]:
+    const ospf=eco?[b('router ospf 1','ospf router-id '+lo[i],...[6,7,s.photo?9:11].map(j=>'network '+networkOf(rows[j][2])+' area '+s.area)),
+        ...(s.photo?[0,1].map(j=>b('interface e'+j,'ip ospf network point-to-point')):[])]:
       [b('router ospf 1','router-id '+lo[i],b('area '+s.area,'enable'),'enable'),
-        ...(f.under?[gi('1/0/2',...ospfIf),b('interface loopback 1',...ospfIf)]:[]),
-        ...(!pe&&(!f.under||!f.dual&&side===1)?[gi('1/0/1',...ospfIf)]:[])];
+        ...(f.under?[gi('1/0/2',...ospfIf,...(s.photo?['ip ospf network point-to-point']:[])),b('interface loopback 1',...ospfIf)]:[]),
+        ...(!s.photo&&!pe&&(!f.under||!f.dual&&side===1)?[gi('1/0/1',...ospfIf)]:[])];
     part('ospf','OSPF 1 · '+(f.under?'транспорт':'внутри туннеля'),f.under?
       'В общей области объяви транзиты и loopback. У каждого узла собственный Router ID. Без маршрутов до /32 BGP не сможет установить TCP-сеанс.':
       'Сначала создай процесс и область, затем присоедини туннель. Сосед появится только после настройки второго конца. Внутренние сети распространяются внутри туннеля.',
@@ -170,7 +186,7 @@ function k2Build(s,d){
       (f.rr?'Одна AS для всех. PE отражает маршруты между клиентами, а не требует полного графа сессий.':'Разные AS. Источник TCP — loopback. Увеличь TTL до 2 для соседства через /32.')+
       ' Сначала проверь достижимость /32 соседа, затем Established и отдельно изученные префиксы.',eco?'show ip bgp summary':'show bgp neighbors',
       ...(eco?[...(f.bfdB?s.peers.map(j=>'bfd multihop-peer '+lo[j]+' interval '+bfd.ms+' minrx '+bfd.ms+' multiplier '+bfd.mult):[]),
-        b('router bgp '+as[1],'bgp router-id '+lo[1],...neighbors,b(af,...s.peers.map(j=>'neighbor '+lo[j]+' activate'),...(!f.dual?['network 10.10.10.0/24']:[])))]:
+        b('router bgp '+as[1],'bgp router-id '+lo[1],...neighbors,b(af,...s.peers.map(j=>'neighbor '+lo[j]+' activate'),...(!s.photo&&!f.dual?['network 10.10.10.0/24']:[])))]:
         [b('router bgp '+as[i],'router-id '+lo[i],b(af,'network '+lan[side]),b('neighbor '+lo[1],'remote-as '+as[1],'update-source loopback 1',
           ...(!f.rr?['ebgp-multihop 2']:[]),...(f.bfdB?['fall-over bfd']:[]),b(af,'enable'),'enable'),'enable')]));
     checks.push(eco?'show ip bgp':'show bgp ipv4 unicast');
@@ -220,7 +236,10 @@ function k2Build(s,d){
   if(f.under||f.bgp&&n!=='BR'||f.dm&&!pe)checks.push('ping '+lo[pe?0:1]);
   if(o&&(!pe||f.dm))checks.push('ping '+o[f.dm?(pe?1:0):far]);
   if(!checks.includes('show ip route'))checks.push('show ip route');
-  checks.push('ping '+(pe?s.isp:via));
+  if(s.photo){
+    if(pe)checks.push('ping '+ip[3],'ping '+ip[5]);
+    else checks.push('ping '+via,'ping '+ip[side],'ping '+lo[1],'ping '+lo[far*2]);
+  }else checks.push('ping '+(pe?s.isp:via));
   return {tree,groups,checks};
 }
 
@@ -239,22 +258,52 @@ function k2Actual(m,n,p){
 // Сравниваем ссылки на объекты, а не произвольное локальное имя.
 function k2Comparable(m,d,cfg){
   let keys=Object.keys(krComparable(cfg));
-  const canonical=[
-    [/^router bgp \d+\|neighbor (\S+) peer-group$/,'CLIENTS'],
-    [/^object-group service (\S+)$/,'CTRL'],
-    [/^security ike proposal (\S+)$/,'IKE'],
-    [/^security ike policy (\S+)$/,'AUTH'],
-    [/^security ike gateway (\S+)$/,'PEER'],
-    [/^security ipsec proposal (\S+)$/,'ESP'],
-    [/^security ipsec policy (\S+)$/,'DATA'],
-    [/^security ipsec vpn (\S+)$/,'VPN']
+  // Подмена допустима лишь в объявлении и ссылках одного типа.
+  // Например, одинаковые имена IKE proposal и IPsec proposal независимы.
+  const mappings=[
+    [/^router bgp \d+\|neighbor (\S+) peer-group$/,'CLIENTS',/(\|neighbor | peer-group )(\S+)/g],
+    [/^object-group service (\S+)$/,m.source.photo?'BGP_TCP':'CTRL',/^(object-group service |.*\|match destination-port object-group )([^ |]+)/],
+    [/^security ike proposal (\S+)$/,'IKE',/^(security ike proposal |security ike policy [^|]+\|proposal )([^ |]+)/],
+    [/^security ike policy (\S+)$/,'AUTH',/^(security ike policy |security ike gateway [^|]+\|ike-policy )([^ |]+)/],
+    [/^security ipsec proposal (\S+)$/,'ESP',/^(security ipsec proposal |security ipsec policy [^|]+\|proposal )([^ |]+)/],
+    [/^security ipsec policy (\S+)$/,'DATA',/^(security ipsec policy |security ipsec vpn [^|]+\|ike ipsec-policy )([^ |]+)/]
   ];
-  for(const [pattern,name] of canonical){
+  for(const [pattern,name,refs] of mappings){
     const matches=keys.map(k=>k.match(pattern)?.[1]).filter(Boolean);
     if(matches.length!==1||matches[0]===name)continue;
-    const alias=matches[0];
-    if(keys.some(k=>k.split(/[ |]/).includes(name)))continue;
-    keys=keys.map(k=>k.split(/([ |])/).map(word=>word===alias?name:word).join(''));
+    const replace=(k,cb)=>k.replace(refs,(all,prefix,id)=>prefix+cb(id));
+    // Не исправляем ссылку на отсутствующий объект по совпадению с примером.
+    if(keys.some(k=>replace(k,id=>id===name?'':id)!==k))continue;
+    keys=keys.map(k=>replace(k,id=>id===matches[0]?name:id));
+  }
+  // Два профиля DMVPN на Spoke различаются привязкой к NHRP.
+  for(const [kind,refs] of [
+    ['ipsec vpn',/^(security ipsec vpn |tunnel gre 1\|ip nhrp ipsec )([^ |]+)/],
+    ['ike gateway',/^(security ike gateway |security ipsec vpn [^|]+\|ike gateway )([^ |]+)/]
+  ]){
+    const root='security '+kind+' ';
+    const ids=keys.filter(k=>k.startsWith(root)&&!k.includes('|')).map(k=>k.slice(root.length));
+    const aliases=new Map();
+    for(const id of ids){
+      const dynamic=kind==='ipsec vpn'?keys.includes('tunnel gre 1|ip nhrp ipsec '+id+' dynamic'):keys.includes('security ipsec vpn SPOKES|ike gateway '+id);
+      const direct=m.source.f.dm&&d.name!=='PE'&&dynamic;
+      aliases.set(id,kind==='ipsec vpn'?(direct?'SPOKES':'VPN'):(direct?'DIRECT':'PEER'));
+    }
+    const names=new Set(aliases.values());
+    if(names.size!==ids.length||keys.some(k=>{
+      const id=k.match(refs)?.[2];return names.has(id)&&!aliases.has(id);
+    }))continue;
+    keys=keys.map(k=>k.replace(refs,(_,p,id)=>p+(aliases.get(id)||id)));
+  }
+  if(d.os==='EcoRouter'){
+    for(let i=0;i<3;i++){
+      const prefix='port ge'+i+'|service-instance ';
+      const services=keys.filter(k=>k.startsWith(prefix)&&!k.slice(prefix.length).includes('|'));
+      if(services.length!==1)continue;
+      const svc=services[0];
+      if(!keys.includes(svc+'|encapsulation untagged')||!keys.includes(svc+'|connect ip interface e'+i))continue;
+      keys=keys.map(k=>k===svc||k.startsWith(svc+'|')?prefix+'ge'+i+'/e'+i+k.slice(svc.length):k);
+    }
   }
   // Прежние сохранения задавали BFD на группе. Учитываем её только у членов этой группы.
   if(d.name==='PE'&&m.source.f.bfdB&&m.source.f.rr){
@@ -314,16 +363,17 @@ function k2State(m){
   });
   const lans=localLans.map((up,j)=>up&&devstate(m.devices[j]).pcOptions?.gw4===ip[2+2*j]);
   // У каждого транзита своё соседство. Наличие сессии ещё не означает обмен префиксами.
-  const s=m.source;
+  const s=m.source,loBase=s.photo?8:10;
   const transit=links.every(Boolean)&&both.every(n=>ok(n,'zones'));
   const ospfLinks=both.map((n,j)=>!!(f.under&&links[j]&&ok(n,'zones')&&
     m.plans[n].groups.find(g=>g.key==='ospf').entries.every(({key})=>
       key.startsWith('interface loopback')||key.startsWith('interface gigabitethernet 1/0/1')||cfg[n][key])&&
+    (!s.photo||cfg.PE['interface e'+j+'|ip ospf network point-to-point'])&&
     cfg.PE['router ospf 1']&&cfg.PE['router ospf 1|ospf router-id '+s.lo[1]]&&
     cfg.PE['router ospf 1|network '+networkOf(rows[6+j][2])+' area '+s.area]));
   const ospf=ospfLinks.every(Boolean);
   const transport=f.under?ospf:transit&&both.every((n,j)=>cfg[n]['ip route '+ip[5-2*j]+'/32 '+ip[6+j]]);
-  const loAdvertised=K2_SITES.map((n,i)=>!!(f.under&&addr[10+i]&&(n==='PE'?
+  const loAdvertised=K2_SITES.map((n,i)=>!!(f.under&&addr[loBase+i]&&(n==='PE'?
     cfg.PE['router ospf 1|network '+s.lo[1]+'/32 area '+s.area]:
     m.plans[n].groups.find(g=>g.key==='ospf').entries.filter(e=>e.key.startsWith('interface loopback')).every(e=>cfg[n][e.key]))));
   const ospfPath=(a,b)=>ospfLinks.slice(Math.min(a,b),Math.max(a,b)).every(Boolean);
@@ -333,7 +383,7 @@ function k2State(m){
     if(n==='PE'&&remote&&remote!==s.lo[j])return true;
     return !!cfg[n][key];
   });
-  const bgpLinks=both.map((n,j)=>!!(s.peers?.includes(2*j)&&links[j]&&addr[10+2*j]&&addr[11]&&
+  const bgpLinks=both.map((n,j)=>!!(s.peers?.includes(2*j)&&links[j]&&addr[loBase+2*j]&&addr[loBase+1]&&
     ok(n,'zones')&&session(n,2*j)&&session('PE',2*j)&&
     (f.under?ospfLinks[j]&&loAdvertised[j*2]&&loAdvertised[1]:
       cfg[n]['ip route '+s.lo[1]+'/32 '+ip[6+j]]&&cfg.PE['ip route '+s.lo[j*2]+'/32 '+ip[3+j*2]])));
@@ -341,7 +391,7 @@ function k2State(m){
   const network=(i,prefix)=>!!cfg[K2_SITES[i]]['router bgp '+s.as[i]+'|address-family ipv4 unicast|network '+prefix];
   const reflect=!f.rr||['bgp client-to-client reflection','neighbor CLIENTS route-reflector-client'].every(x=>cfg.PE['router bgp '+s.as[1]+'|'+x]);
   const lanOrigin=s.lan.map((v,j)=>!!(s.peers?.includes(2*j)&&addr[2+2*j]&&network(2*j,v)));
-  const wanOrigin=!!(f.bgp&&!f.dual&&addr[8]&&network(1,networkOf(s.wan)));
+  const wanOrigin=!!(!s.photo&&f.bgp&&!f.dual&&addr[8]&&network(1,networkOf(s.wan)));
   const learnsLan=(i,j)=>lanOrigin[j]&&bgpLinks[j]&&(i===1||i!==2*j&&reflect&&bgpLinks[i/2]);
   const announced=bgp&&reflect&&s.peers.every(j=>lanOrigin[j/2]);
   const bfdLinks=both.map((n,j)=>{
@@ -363,13 +413,26 @@ function k2State(m){
   });
   const overlay=transport&&(f.l2?all('l2'):tunnelReady&&(!(f.vti||f.dm)||esp));
   const adj=ospf||!f.l2&&overlay&&all(key)&&all('ospf');
-  const across=transport&&all('fw')&&(f.under?adj&&announced&&(f.dual||ok('BR','static')&&ok('BR','ospf')):f.l2?overlay:f.policy?esp&&both.every(n=>ok(n,'static')):adj);
+  const across=!s.photo&&transport&&all('fw')&&(f.under?adj&&announced&&(f.dual||ok('BR','static')&&ok('BR','ospf')):f.l2?overlay:f.policy?esp&&both.every(n=>ok(n,'static')):adj);
   return {local,steps,addr,localLans,lans,links,bfdLinks,transport,adj,ospfLinks,ospfPath,loAdvertised,bgpLinks,lanOrigin,wanOrigin,learnsLan,bgp,announced,bfd,ike,esp,overlay,across,end:across&&lans.every(Boolean)};
 }
 function k2Report(m){
   const k=k2State(m),f=m.source.f,out=[];
   const add=(what,ok,why)=>out.push([what,ok?'✓':'—',ok?'Выполнено':why]);
   for(const [name,list] of Object.entries(k.steps))for(const s of list)add(name+' · '+s.name,s.ok,s.why);
+  if(m.source.photo){
+    const s=m.source;
+    const settings=m.devices.flatMap(d=>Object.keys(devstate(d).running).map(key=>[d.name,key]));
+    add('Без лишних маршрутов и NAT',!settings.some(([,key])=>/^(ip route |nat )/.test(key)),'В этом задании маршруты до loopback и LAN проверяются по источнику. Удали ручные обходы и default.');
+    add('OSPF · только транзиты и loopback',k.adj&&k.loAdvertised.every(Boolean)&&!settings.some(([,key])=>
+      /^interface gigabitethernet 1\/0\/1\|ip ospf|\|(?:ip ospf )?(?:hello-interval|dead-interval|authentication)/.test(key)),
+      'На транзитах проверь point-to-point и Full. LAN не входит в область. Все три loopback должны быть объявлены.');
+    add('Только eBGP HQ ↔ PE',k.bgp&&!settings.some(([n,key])=>n==='BR'&&key.startsWith('router bgp ')||
+      key.includes('|neighbor ')&&key.split('|neighbor ')[1].split(/[ |]/)[0]!==s.lo[n==='HQ'?1:0]),'Сверь источники, AS и multihop. У BR нет сессии BGP.');
+    add('PE изучил LAN-HQ по BGP',k.learnsLan(1,0)&&!settings.some(([n,key])=>key.startsWith('router bgp ')&&key.includes('|network ')&&(n!=='HQ'||!key.endsWith('|network '+s.lan[0]))),'Ищи код B на PE. Объявление нужно только на HQ.');
+    add('Локальные ПК и транзиты',k.lans.every(Boolean)&&k.links.every(Boolean),'Проверь адреса портов, шлюзы ПК и разрешение ICMP к self.');
+    return out;
+  }
   // Default проверяет группа static на PE. Непосредственному соседу он не нужен.
   add('PE ↔ ISP',k.addr[8],'Сверь порт WAN и адрес PE с префиксом. ISP находится в этой же сети.');
   add('HQ ↔ PE ↔ BR',k.transport,'Проверь оба /30, доступ к self и обратный маршрут.');
@@ -409,7 +472,8 @@ function k2Ping(m,d,ip,record){
     const lan=(l===0&&h===1&&(r===0||r===2))||(l===3&&h===4&&(r===1||r===4))?k.localLans:k.lans;
     ok=[lan[0],k.links[0],k.links[1],lan[1]].slice(l,h).every(Boolean);
     if(tunnel)ok=ok&&tunnel.ready;
-    else if(s.f.under&&r>=10&&r<13&&a>=1&&a<=3)ok=ok&&k.ospfPath(a-1,b-1)&&k.loAdvertised[b-1];
+    else if(s.f.under&&m.rows[r]?.[3]==='Loopback'&&a>=1&&a<=3)ok=ok&&k.ospfPath(a-1,b-1)&&k.loAdvertised[b-1];
+    else if(s.photo&&h-l>1)ok=false;
     else if(l<2&&h>2)ok=ok&&([3,5].includes(r)?k.transport:k.across);
     else if(r>=10)ok=ok&&(s.f.under?k.adj:
       s.f.dm?to==='PE'&&k.local[n].static:k.local[n].static&&k.local[to].static);
@@ -431,7 +495,7 @@ function k2Show(m,d,x,msg){
       const peer=ospf&&yes==='Up'?s.ip[i===1?3+j:6+j/2]:s.lo[i===1?j:1];
       return K2_SITES[j]+' ↔ PE · '+peer+' · '+status(links[j/2],yes);
     }).join('\n');
-  const wan=networkOf(s.wan),learnsWan=i===0&&k.bgpLinks[0]&&k.wanOrigin;
+  const wan=s.photo?'':networkOf(s.wan),learnsWan=i===0&&k.bgpLinks[0]&&k.wanOrigin;
   const cfg=Object.keys(devstate(d).running);
   let result='';
   if(x==='show ip route'){
@@ -444,7 +508,7 @@ function k2Show(m,d,x,msg){
     s.lan.forEach((v,j)=>{
       if(i===2*j||!k.addr[j*2+2])return;
       if(k.learnsLan(i,j))routes.push('B '+v+' via '+(n==='PE'||s.f.rr?s.lo[j*2]:s.lo[1]));
-      if(s.f.under?!s.f.dual&&j&&k.local.BR.ospf&&k.ospfPath(i,2):k.adj&&(s.f.dm||n!=='PE'))routes.push('O '+v);
+      if(s.f.under?!s.photo&&!s.f.dual&&j&&k.local.BR.ospf&&k.ospfPath(i,2):k.adj&&(s.f.dm||n!=='PE'))routes.push('O '+v);
     });
     result=routes.join('\n')||'Нет маршрутов';
   }else if(x.includes('ospf'))result='Area '+s.area+' · '+(s.f.under?neighbors(k.ospfLinks,'Full',true):status(k.adj,'Full'));
@@ -472,6 +536,7 @@ function k2Show(m,d,x,msg){
 
 
 function k2Table(s,m){
+  if(s.photo&&!m)return tableGrid(krColumns,s.sheet);
   const rows=s.rows.map(([n,p,c,seg,gw,tag],i)=>{
     if(!m)return [n,p,seg,c,gw||'—',tag||'—'];
     const d=m.devices.find(a=>a.name===n),st=d&&devstate(d);
@@ -508,6 +573,7 @@ function k2Map(m){
   return model;
 }
 function k2Paper(s){
+  if(s.photo)return k2PhotoPaper(s);
   const {f,lo,lan,crypto:c}=s;
   const items=[];
   const add=(name,body,check)=>items.push('<p><b>Задание '+(items.length+1)+'. '+name+'</b></p><p>'+body+'</p><p><b>Контроль.</b> '+check+'</p>');
@@ -548,6 +614,7 @@ function k2Origin(m,cmd){
     const i=m.rows.findIndex(r=>k2host(r[2])===ip||k2host(networkOf(r[2]))===ip);
     if(i<0)return '';
     const [n,p,c,seg]=m.rows[i];
+    if(m.source.photo)return ip+' · '+seg+' · строка '+(m.source.cells[i][0]+1)+' исходной таблицы.';
     return ip+' — '+(ip===k2host(c)?'адрес':'сеть после обнуления битов хоста')+' из строки '+(i+1)+' · '+n+' '+p+' · '+seg+' '+c+'.';
   }).join(' ');
 }
@@ -570,12 +637,12 @@ function k2Exercise(m,i,inline){
   const s=m.source;
   if(krTimed())return dial('Адресный план',k2Table(s),[['Закрыть']]);
   const [q,a,why]=[
-    ['Как называется участок между HQ и PE?','HQ-PE','Сравни графу «Участок» в строках 4 и 7.'],
-    ['Сколько минут выделено на вариант?','180','Первые 15–20 минут выдели на адресацию.'],
+    s.photo?['Какой участок указан в третьей строке?','HQ-PE','Смотри названия узлов в двух парах.']:['Как называется участок между HQ и PE?','HQ-PE','Сравни графу «Участок» в строках 4 и 7.'],
+    s.photo?['Сколько портов PE участвуют в этом задании?','2','Ищи PE в строках транзитов.']:['Сколько минут выделено на вариант?','180','Первые 15–20 минут выдели на адресацию.'],
     ['Какой адрес сети у интерфейса HQ в сторону PE? Укажи с префиксом.',networkOf(s.rows[3][2]),'У /30 два бита под узлы. Обнули их и оставь длину префикса.'],['Какой шлюз выберет PC-BR?',s.ip[4],'Это порт BR в LAN-BR, он находится в одной подсети с ПК.'],
-    ['На какой IP соседа PE отправляет пакеты, если более точного маршрута нет?',s.isp,'Сравни шлюз в строке 9 с адресом ISP в строке 10. Укажи только IP без /24.'],
+    s.photo?['Какой IP у PE со стороны HQ?',s.ip[6],'Посмотри правую пару в строке HQ-PE.']:['На какой IP соседа PE отправляет пакеты, если более точного маршрута нет?',s.isp,'Сравни шлюз в строке 9 с адресом ISP в строке 10. Укажи только IP без /24.'],
     s.f.bgp?['Какой IP использовать как источник BGP на HQ?',s.lo[0],'Используй постоянный адрес loopback HQ.']:['Какой адрес у соседа HQ внутри туннеля?',s.overlay[s.f.dm?0:1],'Используй внутренний адрес второго конца, у Spoke это Hub.'],
-    ['Какой адрес с PC-HQ проверить до удалённой LAN?',s.ip[2],'Пинг собственного шлюза отделяет проблему LAN от проблемы транзита.']
+    s.photo?['Какой loopback PE должен быть доступен с HQ?',s.lo[1],'Используй строку lo PE.']:['Какой адрес с PC-HQ проверить до удалённой LAN?',s.ip[2],'Пинг собственного шлюза отделяет проблему LAN от проблемы транзита.']
   ][i];
   const html='<label>'+esc(q)+' <input autocomplete="off"></label><button>Проверить</button><p role="status"></p>';
   if(inline)inline.innerHTML=html;
@@ -611,6 +678,7 @@ const K2_DRILLS=[
  ['DMVPN · mGRE и NHRP',10,'dm shortcut','PE','У одного mGRE несколько адресатов. Найди соответствие внутреннего адреса и транспорта NBMA. Предскажи, кого выберут DR при нулевом приоритете Spoke.']
 ];
 function k2Drill(m){
+  if(store.krDrill==='repair:solo:all')return;
   if(!store.krDrill||krTimed())return;
   const [index,mode,focus]=store.krDrill.split(':');
   const [title,,keys,,why]=K2_DRILLS[index];
@@ -729,12 +797,18 @@ function k2RecordPath(m,d,ip,k,r,route,ok){
     if(!check(r>=0,d.name,r>=0?'Цель '+ip+' · '+destination+' '+m.rows[r][1]:'Адрес '+ip+' не найден на активных портах модели.',
       'Сверь «Факт», префикс, состояние порта и применение конфигурации.','address'))return;
     if(d.name===destination)return;
+    if(s.photo&&across&&r<2){
+      check(false,d.name,'В этом задании нет сквозного обмена маршрутами обеих LAN.','Проверь локальный ПК и доступ к loopback. На PE ищи сеть HQ с кодом B.','route');
+      return;
+    }
     const tunnel=k2TunnelProbe(m,k,d.name,r);
     if(tunnel&&!tunnel.member){
       check(false,d.name,'В таблице модели нет пути от '+d.name+' во внутреннюю сеть '+tunnel.seg+'.',
         'Сверь show ip route. Проверь внутренний адрес с узла, на котором заканчивается туннель.','route');
       return;
     }
+    let ttl=64;
+    check(true,d.name,'Для примера TTL = 64. На участке L2 он не меняется.');
     for(let i=1;i<route.length;i++){
       const u=route[i-1],v=route[i],j=Math.min(path.indexOf(u),path.indexOf(v));
       const seg=v==='ISP'?'WAN':segments[j];
@@ -743,13 +817,23 @@ function k2RecordPath(m,d,ip,k,r,route,ok){
       if(a<0||b<0)return;
       const link=u+' → '+v+' · '+seg;
       const port=l=>m.rows[l][1]+' '+(k2Actual(m,m.rows[l][0],m.rows[l][1])||'без адреса');
-      if(!check(k.addr[a],u,port(a),'Проверь IP и префикс исходящего порта по строке '+(a+1)+'.','address'))return;
+      if(!check(k.addr[a],u,port(a),'Проверь IP и префикс исходящего порта по строке '+((s.cells?.[a]?.[0]??a)+1)+'.','address'))return;
       if(u.startsWith('PC-')&&r!==b){
         const gw=devstate(d).pcOptions?.gw4;
         if(!check(gw===s.ip[b],u,'Для удалённой цели выбран шлюз '+(gw||'—')+'.','Сверь ip route с адресом LAN-порта '+v+'.','gateway'))return;
       }
+      const hop=k2host(m.rows[b][2]);
+      check(true,u,'Маршрут модели · '+m.rows[a][1]+' → '+hop+(hop===ip?' (получатель).':' (сосед по '+seg+').'));
+      if(i>1){
+        if(across&&u==='PE'&&(tunnel||!f.under&&r<2&&s.overlay&&!f.dm))check(true,u,'Транзит туннеля · уменьшается TTL внешнего заголовка. Внутренний пакет не маршрутизируется на этом шаге.');
+        else{
+          check(true,u,'Пересылка · TTL '+ttl+' → '+(ttl-1)+'.');
+          ttl--;
+        }
+      }
+      check(true,u,'ARP · нужен MAC соседа '+hop+' на участке '+seg+'. Проверяем доступность по активным адресам.');
       nodes.push(seg);
-      if(!check(k.addr[b],link,port(b),'Сравни строку '+(b+1)+' с активным адресом на принимающем порту.','port')){
+      if(!check(k.addr[b],link,port(b),'Сравни строку '+((s.cells?.[b]?.[0]??b)+1)+' с активным адресом на принимающем порту.','port')){
         failedEdge=edgeKey(seg,v);return;
       }
       nodes.push(v);
@@ -760,9 +844,13 @@ function k2RecordPath(m,d,ip,k,r,route,ok){
         if(v.startsWith('PC-')&&i>1&&!check(k.lans[side],v,'Обратный шлюз получателя.','Проверь ip route на принимающем ПК.','back'))return;
         continue;
       }
+      if(s.photo&&m.rows[r][3]==='Loopback'&&(j===1||j===2)){
+        if(!check(k.ospfLinks[j-1],link,'Соседство OSPF на транзите.','Сверь область и point-to-point на обоих концах.','ospf'))return;
+        continue;
+      }
       if(!across||[3,5].includes(r))continue;
       const side=j-1,edge=side?'BR':'HQ';
-      if(!tunnel&&k.local[edge].fw===false&&!check(false,edge,'Не выполнены условия пропуска ICMP между зонами.','Сверь направление и источник в паре зон. Разрешение к self не открывает транзит.','firewall'))return;
+      if(!tunnel&&k.local[edge].fw!==undefined&&!check(k.local[edge].fw,edge,k.local[edge].fw?'Firewall · проверены условия пропуска между зонами.':'Firewall · не выполнены условия пропуска ICMP между зонами.','Сверь направление и источник в паре зон. Разрешение к self не открывает транзит.','firewall'))return;
       if(f.under){
         if(!check(k.ospfLinks[side],link,'Соседство OSPF на транзите.','Сверь область, активацию OSPF и разрешение служебного трафика.','ospf'))return;
         if(r>=10)continue;
@@ -803,4 +891,60 @@ function k2RecordPath(m,d,ip,k,r,route,ok){
   if(ok)check(true,destination,'Модель подтверждает доступность. Обратный путь учтён в условиях проверки, отдельно пакеты не передавались.');
   const failed=steps.find(x=>!x.pass);
   packetRecord(nodes,ok,failed?failed.where+' · '+failed.note:'Ответ получен в модели',ip,{destination,steps,failedEdge});
+}
+
+// Личная таблица доступна только в локальном предпросмотре.
+// Один участок представлен двумя парами «узел, адрес». Порядок в модели другой.
+function k2PhotoData(){
+  const raw=$('kr2-photo');
+  if(!raw)throw Error('Для этого задания нужен локальный предпросмотр с таблицей КР № 2.');
+  const {rows:sheet,as}=JSON.parse(raw.textContent);
+  const cells=[[0,5],[1,5],[0,3],[2,3],[1,3],[3,5],[2,5],[3,3],[4,3],[5,3],[6,3]];
+  const ports=['ens19','ens19','gi1/0/1','gi1/0/2','gi1/0/1','gi1/0/2','ge0','ge1','lo1','loopback.1','lo1'];
+  const rows=cells.map(([r,c],i)=>{
+    const line=sheet[r],other=c===3?5:3;
+    const ip=line[c]+'/'+line[1].split('/')[1];
+    if(!cidrOK(ip)||networkOf(ip)!==line[1])throw Error('Неверный префикс в строке '+(r+1));
+    return [line[c-1],ports[i],ip,r>=4?'Loopback':line[0],i<2||r===2||r===3?line[other]:'',''];
+  });
+  return {kr2:true,photo:true,seed:'photo',ticket:1,rows,sheet,cells,as,area:'0.0.0.0',
+    f:{under:true,bgp:true},ip:rows.map(a=>k2host(a[2])),lan:sheet.slice(0,2).map(a=>a[1]),
+    lo:sheet.slice(4).map(a=>a[3]),peers:[0],zones:['HQ'],segments:sheet.map(a=>[a[0],a[1]])};
+}
+function k2PhotoPaper(s){
+  const [hq,pe,br]=s.lo;
+  return '<h3>КР № 2 · задание по фото · OSPF и eBGP</h3>'+
+    '<p>По двум снимкам одного задания. Номер варианта и длительность на них не видны. Таймер учебный. На PE обозначения ge0 и ge1 условно соответствуют первому и второму портам. У ПК ens19 — имя модели.</p>'+
+    '<h4>0. Подготовка</h4><p>HQ и BR — vESR. На обоих gi1/0/1 ведёт в LAN, gi1/0/2 к PE. На PE (EcoRouter) первый порт ведёт к HQ, второй к BR. Третий порт не используется. ISP не трогай. На маршрутизаторах default запрещён. У каждого ПК шлюз — свой LAN-порт роутера. Сохрани настройки. Проверь соседей и локальные ПК.</p>'+
+    '<h4>1. OSPF</h4><p>Одна область 0, Router ID равен собственному loopback. Участвуют оба транзита point-to-point и три loopback. LAN в OSPF не включай, оставь стандартные таймеры, без паролей. Ожидаются два соседства Full. С HQ проверь '+pe+' и '+br+'. Удалённые /32 должны прийти через OSPF.</p>'+
+    '<h4>2. eBGP через loopback</h4><p>Только HQ (AS '+s.as[0]+') и PE (AS '+s.as[1]+'). Источники '+hq+' и '+pe+', multihop 2. Включи соседа и IPv4 unicast. HQ объявляет только '+s.lan[0]+'. Проверь Established и код B на PE. Связь между ПК разных площадок не требуется.</p>'+
+    '<h4>3. Фильтрация на HQ</h4><p>Зоны LAN и WAN, группа LAN_NET для '+s.lan[0]+'. Разреши из неё ICMP и OSPF в WAN, предусмотрительно разреши BGP (TCP 179) на этом направлении и к self. К самому HQ также разреши ICMP и OSPF. Из WAN в LAN разреши ICMP, остальное запрети с записью в журнал. NAT не нужен. Повтори проверки соседства после включения фильтрации.</p>';
+}
+
+// Второй снимок задания не содержит транзитных адресов. Упражнение не создаёт их.
+function k2ReflectorLesson(brief){
+  const {rr,rows}=JSON.parse($('kr2-photo').textContent);
+  const panel=document.createElement('details');
+  panel.id='rrCase';
+  panel.innerHTML='<summary>Другое задание по фото · iBGP, RR и BFD</summary>'+
+    '<p>Самопроверка по видимой части. Верх таблицы и адреса транзитов в кадр не попали. Это отдельное задание, оно не меняет стенд выше.</p>';
+  const paragraph=text=>{const p=document.createElement('p');p.textContent=text;panel.append(p)};
+  paragraph('В AS '+rr.as+' PE отражает маршруты между клиентами HQ и BR. Используй группу '+rr.group+', задай cluster-id и next-hop-self на PE. Прямой сессии HQ ↔ BR нет. Loopback в порядке HQ, PE, BR — '+rows.slice(4).map(r=>r[3]).join(', ')+'. В OSPF входят только транзиты и loopback.');
+  paragraph('HQ объявляет '+rr.lan[0]+', BR — '+rr.lan[1]+'. Проверь связь ПК '+rr.pc.join(' ↔ ')+'. На обоих краях нужны зоны, LAN_NET, ICMP, OSPF и TCP 179. NAT не требуется.');
+  paragraph('Для BFD на обеих iBGP-сессиях заданы '+rr.timer+' мс в обе стороны и множитель '+rr.mult+'. В задании указан UDP '+rr.port+' к self. Для multihop стандарт задаёт UDP 4784. Проверь режим BFD на образе стенда, одного адреса loopback недостаточно для вывода о режиме.');
+  for(const [text,href] of [['BFD на одном переходе','5881'],['BFD multihop','5883']]){
+    const a=document.createElement('a');a.textContent=text;a.href='https://www.rfc-editor.org/rfc/rfc'+href+'.html';a.target='_blank';a.rel='noopener';panel.append(a,' ');
+  }
+  for(const [q,answer,why] of [
+    ['IP соседа BGP на BR',rows[5][3],'Нужен loopback отражателя, а не адрес транзита.'],
+    ['Префикс, который объявляет HQ',rr.lan[0],'HQ объявляет только собственную LAN.'],
+    ['Куда отправить контрольный ping с HQ для проверки PC-BR?',rr.pc[1],'Нужен адрес конечного узла в LAN филиала.'],
+    ['Ориентировочное время обнаружения отказа BFD в мс при симметричных таймерах',String(rr.timer*rr.mult),'Умножь согласованный интервал на множитель. Это расчёт, не измерение.']
+  ]){
+    const row=document.createElement('p'),label=document.createElement('label'),input=document.createElement('input'),status=document.createElement('span');
+    label.append(q+' ',input);row.append(label);
+    button(row,'Проверить',()=>{status.textContent=input.value.trim()===answer?' Верно.':' '+why});
+    status.setAttribute('role','status');row.append(status);panel.append(row);
+  }
+  brief.querySelector('#planSheet').after(panel);
 }

@@ -28,9 +28,11 @@ def preview_page():
     html = (ROOT / PAGE).read_text(encoding="utf-8")
     html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', inline, html)
-    if PROFILE.is_file():
-        payload = json.dumps(json.loads(PROFILE.read_text(encoding="utf-8"))).replace("<", r"\u003c")
-        source = '<script id="kr-data" type="application/json">' + payload + '</script>'
+    for element, path in (("kr-data", PROFILE), ("kr2-photo", PROFILE.with_name("KR2-photo.json"))):
+        if not path.is_file():
+            continue
+        payload = json.dumps(json.loads(path.read_text(encoding="utf-8"))).replace("<", r"\u003c")
+        source = f'<script id="{element}" type="application/json">' + payload + '</script>'
         html = html.replace("<body>", "<body>" + source, 1)
     return html.encode("utf-8")
 

@@ -100,6 +100,8 @@ function networkNote(event,label='',key='syntax'){
   text.textContent=(titles[event]||'Сеть')+' · '+label+' — '+message;
   text.title=text.textContent;
 }
+// Не сохраняем введённую строку в статистике и не считаем повторный рендер ошибкой.
+const commandFailures=new WeakMap();
 function commandNote(d,raw,ok,repair,previous){
   const m=moduleNow(),s=devstate(d);
   const check=/^(show |ping |ip route$|nmcli (?:device show|con show))/.test(raw);
@@ -117,6 +119,26 @@ function commandNote(d,raw,ok,repair,previous){
   const event=!ok?'bad':failed?'failed':ping?.kind==='repair'?'restored':saved?'saved':apply?'applied':
     check?'check':repair?'repaired':raw.startsWith('security zone ')?'zone':'accepted';
   networkNote(event,d.name+' · '+raw.split(' ').slice(0,3).join(' '),key);
+  if(krTimed())return;
+  const cause=ping?.steps?.find(x=>!x.pass)?.kind||key;
+  const last=commandFailures.get(s);
+  if(ok&&!failed){commandFailures.delete(s);return}
+  const count=last?.cause===cause?last.count+1:1;
+  commandFailures.set(s,{cause,count});
+  if(count<2)return;
+  const advice={
+    gateway:['Проверь, что шлюз в сети порта.','Курьер до подъезда идёт пешком. До шлюза тоже нужен прямой путь.'],
+    firewall:['Раздели доступ к self и пересылку.','Пропуск в деканат не открывает проходной двор.'],
+    route:['Сверь маршрут туда и обратно.','Односторонний билет для ping — это командировка без суточных.'],
+    ospf:['Сверь область и таймеры у обоих соседей.','Hello звучит, но часы у соседей из разных часовых поясов.'],
+    bgp:['Проверь достижимость соседа и AS.','У посольства опять занят номер.'],
+    port:['Сверь порт и активный адрес на обоих концах.','Стук в соседнюю дверь громче не поможет.'],
+    back:['Проверь обратный маршрут.','Ответ тоже хочет домой.'],
+    address:['Сравни адрес и префикс с таблицей.','Лишняя единица в маске делит даже дружный коллектив.']
+  }[cause]||(!ok?['Проверь режим CLI и доступные аргументы.','Enter не превращает опечатку в команду.']:['Начни с ближайшего узла.','Пакет опять просит карту.']);
+  const text=$('networkStatus').querySelector('span');
+  text.textContent=d.name+' · '+(ok?'Проверка не прошла':'Команда не принята')+' ×'+count+'. '+advice.join(' ');
+  text.title=text.textContent;
 }
 function reportCompletion(m){
   if(store.view!=='practice'||!$('networkStatus'))return;

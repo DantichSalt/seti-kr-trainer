@@ -109,7 +109,7 @@ function showOrigin(m,key,box){
 }
 function refreshStudy(m){
   const plan=$('devicePlan');
-  if(!plan)return;
+  if(!plan){if(m.repair)packetLesson(m);return}
   $('addressGuide')?.sync();
   if(m.source)packetLesson(m);
   const d=current(),steps=deviceSteps(m,d);
@@ -155,6 +155,10 @@ function refreshStudy(m){
 }
 function studyPanel(task,m){
   if(store.view!=='practice'&&(!m.source||krTimed()))return;
+  if(m.repair){
+    installPacketLesson(m,task);
+    return;
+  }
   const guided=store.studyMode!=='solo';
   const plan=deskSection(task,'План',guided);plan.id='devicePlan';
   const checks=task.querySelector('.quickChecks');
@@ -287,7 +291,7 @@ function installPacketLesson(m,parent){
   const panel=deskSection(parent,'Путь пакета');
   panel.id='packetSteps';
   panel.append(document.createElement('div'));
-  $('addressPractice').before(panel);
+  if(m.repair)parent.prepend(panel);else $('addressPractice').before(panel);
   const control=button(document.querySelector('.krActions'),'Путь пакета',()=>{
     panel.open=true;packetLesson(m);panel.scrollIntoView({block:'nearest'});
   });

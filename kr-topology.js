@@ -22,8 +22,12 @@ const photoNodes=[
   ['Интернет','external','DNS',3,2]
 ];
 function photoModule(){
-  if(store.krCourse===2)return sourceModel||=k2Module(k2Data(store.krSeed,store.krTicket));
   if(sourceModel)return sourceModel;
+  if(store.krCourse===2){
+    sourceModel=k2Module(k2Data(store.krSeed,store.krTicket));
+    krRepair(sourceModel);
+    return sourceModel;
+  }
   const os={router:'Eltex vESR',eco:'EcoRouter',pc:'ALT Linux'};
   const devices=photoNodes.filter(([,type])=>os[type]).map(([name,type])=>
     workstation(name,os[type],'',type==='pc'?['hostnamectl set-hostname '+name,nm('IP/префикс','шлюз'),'nmcli con up static']:[],[],'',{free:true}));
@@ -36,13 +40,7 @@ function photoModule(){
     ['R2',ge[2],'ISP','—'],['ISP','—','Интернет','—']
   ];
   const ticket=store.krTicket||3,source=krData(store.krSeed||0),r=source.rows;
-  const rows=[
-    ['PC1','ens19',r[1][5]],['Srv-DMZ','ens19',r[2][3]],
-    ['R1','gi1/0/1',r[0][5]],['R1','gi1/0/2',r[3][3]],
-    ['R3','gi1/0/1',r[1][3]],['R3','gi1/0/2',r[4][3]],
-    ['R2',ge[0],r[3][5]],['R2',ge[1],r[4][5]],['R2',ge[2],r[8][5]],
-    ['ISP','—',r[8][3]]
-  ];
+  const rows=krDeviceRows(r,ge);
   const ids=photoNodes.map(n=>n[0]);
   sourceModel={source,ticket,features:krFeatures(ticket),id:'source',free:true,title:krTitle(),devices,links,rows,ge,
     diagram:{nodes:photoNodes,edges:links.map(([a,,b])=>[ids.indexOf(a),ids.indexOf(b),''])}};
@@ -61,6 +59,7 @@ function photoModule(){
   // В числовом фильтре Eltex использует отдельное ключевое слово.
   const esr=sourceModel.grammar['Eltex vESR'];
   esr.push(...esr.filter(o=>o.name.startsWith('match protocol ')).map(o=>({...o,name:'match protocol-id 89'})));
+  krRepair(sourceModel);
   return sourceModel;
 }
 function sourceAddress(name,port){
@@ -162,11 +161,13 @@ function addIspEndpoints(m,endpoints,ip){
 // Исходные адреса из личной таблицы используются только при выборе её профиля.
 function krTimed(){return store.view==='source'&&store.krMode==='exam'}
 function krTitle(){
+  if(store.krCourse===2&&store.krSeed==='photo')return 'КР №2 · по фото · OSPF и eBGP'+(krTimed()?' · экзамен':'');
   if(store.krCourse===2)return 'КР №2 · вариант '+store.krTicket+' · учебный набор '+store.krSeed+(krTimed()?' · экзамен':'');
   return 'КР №1 · вариант '+(store.krTicket||3)+' · '+(store.krSeed?(store.krTicket?'учебный набор ':'архивный набор ')+store.krSeed:'таблица по фото')+(krTimed()?' · экзамен':'');
 }
 function krSlot(){
   if(krTimed())return store.krExam;
+  if(store.krDrill==='repair:solo:all')return (store.repairSessions||={})[[store.krCourse,store.krTicket,store.krSeed].join('-')]||={...fresh(),sel:'source'};
   if(store.krCourse===2)return (store.k2sessions||={})[[store.krTicket,store.krSeed,store.krDrill||''].join('-')]||={...fresh(),sel:'source'};
   if(store.krTicket&&store.krSeed)return (store.krSessions||={})[store.krTicket+'-'+store.krSeed]||={...fresh(),sel:'source'};
   if(!store.krSeed)return store.source||={...fresh(),sel:'source'};
@@ -368,10 +369,17 @@ function krState(m,loss=false){
     for(const rule of rules('R1',set)){
       if(!has('R1',rule+'|match source-address prefix '+r[0][1]))continue;
       const name=keys('R1',rule+'|action source-nat pool ')[0]?.split(' ').at(-1);
+      const singles=new Set();
       for(const row of keys('R1','nat source|pool '+name+'|ip address-range ')){
         const [a,b=a]=row.split(' ').at(-1).split('-');
-        if(ipOK(a)&&ipOK(b)&&ipNumber(a)<=ipNumber(b)&&![a,b].some(ip=>r.some(row=>row[1]&&inSubnet(ip,row[1]))))ranges.push([a,b]);
+        if(ipOK(a)&&ipOK(b)&&ipNumber(a)<=ipNumber(b)&&![a,b].some(ip=>r.some(row=>row[1]&&inSubnet(ip,row[1])))){
+          ranges.push([a,b]);
+          if(a===b)singles.add(a);
+        }
       }
+      // Два одиночных адреса должны принадлежать одному пулу с одним правилом.
+      const wanted=[1,2].map(n=>m.source.patDraft?.replace('.0/30','.'+n));
+      if(singles.size===2&&wanted.every(ip=>singles.has(ip)))ranges.push(wanted);
     }
   }
   const route=(n,ip)=>keys(n,'ip route ').map(k=>k.split(' ')).filter(a=>inSubnet(ip,a[2])).sort((a,b)=>+b[2].split('/')[1]-a[2].split('/')[1])[0]?.[3];
@@ -384,7 +392,7 @@ function krState(m,loss=false){
   const reverse=f.fw?returnPath:
     services.learned||route('R2',r[1][5])===r[3][3];
   const icmp=f.dpi?services.flows[2]==='permit':permit('R1','LAN WAN','icmp');
-  return {...services,reverse,icmp,addr,st,has,master,prio,down,track,vrrp,dhcp,sync,policy,selfIcmp,nat:!!accepted.length,returnPath,internet,transit,
+  return {...services,reverse,icmp,addr,st,has,master,prio,down,track,vrrp,dhcp,sync,policy,selfIcmp,patPool:accepted[0],nat:!!accepted.length,returnPath,internet,transit,
     dns:internet&&transit&&(!(f.vrrp||f.ha)||master==='R1')&&reverse&&icmp,lease:master!=='—'&&pool(master)};
 }
 function krLease(m){
@@ -490,7 +498,8 @@ function krPicker(host,ticket,prep=false,second=false){
   variants.setAttribute('aria-label','Вариант подготовки');
   if(prep){
     for(const n of Object.keys(VARIANTS))variants.add(new Option('Вариант '+n,n));
-    variants.value=ticket;controls.append(variants);
+    if(second&&$('kr2-photo'))variants.add(new Option('По фото · OSPF и eBGP','photo'));
+    variants.value=second&&$('kr2-photo')&&store.k2Photo?'photo':ticket;controls.append(variants);
   }
   const label=document.createElement('label');
   label.textContent='Учебный набор ';
@@ -544,25 +553,44 @@ function krPicker(host,ticket,prep=false,second=false){
   }
   let imported=false;
   function update(){
-    ticket=prep?+variants.value:ticket;
+    const photo=second&&variants.value==='photo';
+    ticket=photo?1:prep?+variants.value:ticket;
+    if(second)store.k2Photo=photo;
+    if(second&&prep)$('practiceSteps').querySelector('[data-step="4"]').textContent=photo?'5. Найти соседа PE':'5. Выбрать шлюз на PE';
     original.hidden=second||ticket!==3;
     original.textContent=imported?'Учебные адреса':sourceData?'Личная таблица':'Импорт KR3.json';
-    number.disabled=imported;generate.disabled=imported;
-    const invalid=!imported&&(!number.checkValidity()||!number.value);
+    number.disabled=imported||photo;generate.disabled=imported||photo;
+    if(second)label.hidden=generate.hidden=photo;
+    const invalid=!photo&&!imported&&(!number.checkValidity()||!number.value);
     if(prep)for(const b of $('krLessons').querySelectorAll('button'))b.disabled=invalid;
     if(invalid){
       brief.textContent='Введи целый номер от 1 до 4096.';return false;
     }
-    const seed=imported?0:+number.value;
-    if(second){store.k2Choice=seed;store.k2ticket=ticket}
+    const seed=photo?'photo':imported?0:+number.value;
+    if(second){if(!photo)store.k2Choice=seed;store.k2ticket=ticket}
     else{if(seed)store.krChoice=seed;store.ticket=ticket}
     save();
     const d=second?k2Data(seed,ticket):krData(seed,ticket);
     const saved=second?store.k2sessions?.[ticket+'-'+seed+'-']:seed?store.krSessions?.[ticket+'-'+seed]:store.source;
     if(prep&&training)training.textContent=saved?'Продолжить тренировку':'Начать тренировку';
-    options.querySelector('summary').textContent=(seed?'Адреса · набор № '+seed:'Личная таблица')+' · изменить';
+    options.querySelector('summary').textContent=photo?'Фиксированная таблица по фото':(seed?'Адреса · набор № '+seed:'Личная таблица')+' · изменить';
     const open=brief.querySelector('details')?.open;
     brief.innerHTML='<details'+(open?' open':'')+'><summary>Посмотреть исходную таблицу адресов</summary>'+krOriginal(d)+'</details>'+krPaper(d,ticket);
+    if(prep){
+      krPlanSheet(brief,d,ticket,seed,second,saved);
+      if(second&&$('kr2-photo'))k2ReflectorLesson(brief);
+      const key=[second?2:1,ticket,seed].join('-');
+      const repair=store.repairSessions?.[key];
+      const bar=document.createElement('div');bar.className='actions';
+      $('planSheet').after(bar);
+      const launch=()=>{$('dialog').close();krStart(seed,false,180,ticket,second?2:1,'repair:solo:all')};
+      button(bar,repair?'Продолжить поиск неисправности':'Найти случайную неисправность',launch).id='repairStart';
+      if(repair)button(bar,'Новая неисправность',()=>{
+        if(!confirm('Начать новый ремонт вместо текущего? Обычная тренировка сохранится.'))return;
+        store.repairSessions[key]={...fresh(),sel:'source',lastFault:repair.lastFault};
+        launch();
+      });
+    }
     return true;
   }
   if(second)button(inside,'Случайный вариант',()=>{variants.value=1+Math.floor(Math.random()*10);update()});
@@ -571,7 +599,7 @@ function krPicker(host,ticket,prep=false,second=false){
   return {start(i){
     if(!update())return;
     $('dialog').close();
-    krStart(imported?0:+number.value,i===8,+minutes.value,ticket,second?2:1);
+    krStart(variants.value==='photo'?'photo':imported?0:+number.value,i===8,+minutes.value,ticket,second?2:1);
     if(i<7&&store.view==='source'&&!krTimed())krOpenStep(photoModule(),i);
   },original};
 }
@@ -701,10 +729,16 @@ function krControls(task,m,bar){
     button(bar,'Сдать КР',()=>dial('Завершить попытку?','Проверка оценит текущую конфигурацию.',[['Продолжить'],['Сдать',()=>{if(krTick())return;slot().finished=true;save();render()}]])).id='finish';
     return;
   }
-  if(m.drill?.mode!=='solo')button(bar,'Подсказка',()=>{}).id='hint';
-  button(bar,'Расчёт IP',()=>$('addressPractice')?.start()).id='startMath';
+  if(m.repair){
+    const note=document.createElement('p');
+    note.textContent=stage(m).noFault?'Для этого набора не найдена проверяемая неисправность. Выбери другой набор.':'Ремонт сети · одна настройка потеряна. Проверь доступность узлов и соседства, найди причину, восстанови и сохрани конфигурацию. Оцени результат чекером.';
+    (task.querySelector('.notepaper')||task).prepend(note);
+    $('resetFree')?.remove();
+  }
+  if(!m.repair&&m.drill?.mode!=='solo')button(bar,'Подсказка',()=>{}).id='hint';
+  if(!m.repair)button(bar,'Расчёт IP',()=>$('addressPractice')?.start()).id='startMath';
   button(bar,'Варианты',()=>navigate(m.kr2?'real2':'real'));
-  button(more,'Упражнения',()=>dial('Упражнения · '+krTitle(),'',[
+  if(!m.repair)button(more,'Упражнения',()=>dial('Упражнения · '+krTitle(),'',[
     ...krSections.slice(0,7).map((name,i)=>[(i+1)+'. '+name,()=>krExercise(m,i)]),
     ['К стенду']
   ]));
@@ -718,6 +752,7 @@ function krControls(task,m,bar){
   button(bar,'Чекер',()=>{
     const report=krReport(m),done=report.filter(row=>row[1]==='✓').length;
     networkNote(done===report.length?'finished':'failed',done+' / '+report.length,'check');
+    if(m.repair)return dial('Проверка ремонта',done===report.length?'Все критерии выполнены. Сеть восстановлена.':'Пройдено '+done+' из '+report.length+'. Проверь активные адреса, маршруты, соседства и сохранение.',[['Закрыть']]);
     dial('Проверки · '+krTitle(),krReportHtml(report),[['Закрыть']]);
   });
   if(m.features.track)button(more,'Отказ R1 → R2',()=>{
@@ -733,10 +768,10 @@ function krOpenStep(m,i){
   const device=(m.kr2?['HQ','PC-HQ','HQ','PC-BR','PE','HQ','PC-HQ']:['R2','PC1','PC1','PC1','R2','R1','PC1'])[i];
   const text=[
     m.kr2?'Проследи путь от PC-HQ через HQ, PE и BR к PC-BR. Сверь имена портов с таблицей.':'Найди общую LAN и обе линии к R2. Сравни порты R2 на схеме с таблицей.',
-    'Прочитай условие ниже. Отдели готовую часть сети ISP от того, что предстоит настроить.',
+    m.source.photo?'Сравни список участков и требования. В этом задании ISP не участвует.':'Прочитай условие ниже. Отдели готовую часть сети ISP от того, что предстоит настроить.',
     'Нажми на IP в исходной таблице. Запиши результат в «Мои расчёты». «Факт» показывает применённые настройки.',
     m.kr2?'Сравни адрес PC-BR и шлюз в LAN-BR. Затем повтори для PC-HQ.':m.features.ha?'Получи адрес PC1 через DHCP. Для сервера задай статический адрес.':'Настрой PC1 и сервер. У них разные IP, но общие шлюз и DNS.',
-    'Найди порт '+device+' в сторону ISP. Какой адрес принадлежит самому '+device+', а какой нужен для выхода в интернет?',
+    m.source.photo?'Найди обе пары с PE. Определи адрес первого порта и его соседа.':'Найди порт '+device+' в сторону ISP. Какой адрес принадлежит самому '+device+', а какой нужен для выхода в интернет?',
     'Сверь технологии варианта с условием. В плане устройства проверь, какие пункты ещё не выполнены.',
     'Сначала проверь связь со своим шлюзом, затем с удалённым узлом. Открой «Чекер» и разбери пропущенные пункты.'
   ][i];
@@ -762,7 +797,7 @@ function krOpenStep(m,i){
   $('devicePlan').open=i!==1&&store.studyMode!=='solo';
   if(i===2||i===4){
     $('workspaceAddresses').querySelector('[data-sheet=source]').click();
-    guide.selectCard(i===4?8:m.kr2?3:0);
+    guide.selectCard(i===4?(m.source.photo?6:8):m.kr2?3:0);
     guide.mark(true);
   }
   task.scrollTop=0;
@@ -837,4 +872,59 @@ function krExercise(m,i,inline){
     button(bar,'Настроить '+name,()=>{$('dialog').close();pickDevice(name)});
   if(i<6)button(bar,'Далее → '+krSections[i+1],()=>{$('dialog').close();krExercise(m,i+1)});
   else button(bar,'Далее → Полная тренировка',()=>{$('dialog').close();$('commandLine').focus()});
+}
+
+function krDeviceRows(r,ge){
+  return [
+    ['PC1','ens19',r[1][5]],['Srv-DMZ','ens19',r[2][3]],
+    ['R1','gi1/0/1',r[0][5]],['R1','gi1/0/2',r[3][3]],
+    ['R3','gi1/0/1',r[1][3]],['R3','gi1/0/2',r[4][3]],
+    ['R2',ge[0],r[3][5]],['R2',ge[1],r[4][5]],['R2',ge[2],r[8][5]],
+    ['ISP','—',r[8][3]]
+  ];
+}
+
+// Отдельный стенд для ремонта. При повторном входе не меняем неисправность.
+function krRepair(m){
+  if(store.krDrill!=='repair:solo:all'||krTimed())return;
+  m.repair=true;
+  const session=stage(m);
+  if(session.preset)return;
+  const candidates=[];
+  for(const d of m.devices){
+    const st=devstate(d,m);
+    if(d.os==='ALT Linux'){
+      const i=m.rows.findIndex(row=>row[0]===d.name),auto=!m.kr2&&i===0&&m.features.ha;
+      const name=auto?'dhcp':'static';
+      st.active=true;st.hostName=st.shellHost=d.name;st.profileName=name;
+      st.pcOptions={'con-name':name,type:'ethernet',ifname:'ens19',ip4:m.kr2?m.rows[i][2]:krIP(m,i),
+        gw4:m.kr2?m.rows[i][4]:m.source.rows[0][3]};
+      if(!m.kr2)st.pcOptions['ipv4.dns']=m.source.dns;
+      if(auto)st.pcOptions['ipv4.method']='auto';
+      continue;
+    }
+    for(const entry of parseTree(krPlan(m,d))){
+      const key=entry.key;
+      st.running[key]=st.saved[key]=st.candidate[key]=true;
+      if(!entry.branch&&/^(ip address |ip route |connect ip interface |ip ospf instance |ip ospf area |neighbor \S+ remote-as |ip nhrp ipsec |action permit$|enable$)/.test(entry.name))
+        candidates.push({st,key});
+    }
+  }
+  session.preset=true;
+  const previous=slot().lastFault;
+  const pool=candidates.filter(x=>x.key!==previous);
+  // Удаление необязательного правила не всегда ломает сеть.
+  // Выдаём только неисправность, которую видит текущий чекер.
+  const fields=['running','candidate','saved'];
+  while(pool.length){
+    const [fault]=pool.splice(Math.floor(Math.random()*pool.length),1);
+    for(const field of fields)delete fault.st[field][fault.key];
+    krLease(m);
+    if(krReport(m).some(row=>row[1]!=='✓')){
+      slot().lastFault=fault.key;save();return;
+    }
+    for(const field of fields)fault.st[field][fault.key]=true;
+  }
+  krLease(m);
+  session.noFault=true;save();
 }

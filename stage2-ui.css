@@ -771,3 +771,9 @@ footer{color:#191919}
 #addressPractice p,#packetSteps p{margin:5px 0}
 #packetSteps ol{margin:6px 0;padding-left:22px}
 #packetSteps li{padding:3px 0;border-bottom:1px dotted currentColor}
+
+#planSheet .tabler{max-height:45vh;overflow:auto}
+#planSheet th{position:sticky;top:0;background:var(--face,#c0c0c0);color:#161616}
+#planSheet input{min-width:132px;width:100%;font:13px monospace}
+#planSheet input[aria-invalid=true]{outline:2px solid #b82424;outline-offset:-2px;background:#ffe5cf;color:#541212}
+#planSheet [role=status]{font-weight:bold}

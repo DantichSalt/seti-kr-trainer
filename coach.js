@@ -178,7 +178,7 @@ function commandRows(plan,lines){
     if(cmd==='exit'||cmd==='exit-address-family'||cmd==='exit-vpws-neighbor')stack.pop();
     else if(cmd==='end')stack=[];
     else if(entry?.branch)stack.push(cmd);
-    else if(plan.lab&&/^(ip access-list |ip sla-profile |ip vrf [^ ]+$|bridge \d+$|security (?:ike|ipsec) (?:gateway|proposal|policy|vpn|keyring) |neighbor [\d.]+$|area [\d.]+$|l2vpn-vpws |interface |port ge|router |security zone(?:-pair)? |rule |nat source$|ruleset |service-instance |object-group |vrrp |policy-map |class-map |route-map |tunnel |address-family |ip dhcp-server pool )/.test(cmd))stack.push(cmd);
+    else if(plan.lab&&/^(ip failover$|ip (?:dhcp-server|firewall) failover$|wan load-balance rule \d+$|class [^ ]+$|ip access-list |ip sla-profile |ip vrf [^ ]+$|bridge \d+$|security (?:ike|ipsec) (?:gateway|proposal|policy|vpn|keyring) |neighbor [\d.]+$|area [\d.]+$|l2vpn-vpws |interface |port ge|router |security zone(?:-pair)? |rule |nat source$|ruleset |service-instance |object-group |vrrp |policy-map |class-map |route-map |tunnel |address-family |ip dhcp-server pool )/.test(cmd))stack.push(cmd);
     return {cmd,ctx};
   });
 }
@@ -426,6 +426,26 @@ function commandCondition(plan,cmd,ctx){
   if(/^vrrp priority track/.test(cmd))return 'Понижение приоритета должно сделать резервный узел предпочтительнее. В варианте без Track потеря внешнего порта сама по себе может не переключить VIP.';
   if(/^security zone-pair /.test(cmd))return cmd.endsWith(' self')?'Эта пара нужна для трафика к самому маршрутизатору. Пакеты через него проверяй в паре входной и выходной зон.':'Здесь проверяется транзит. Успешный ping собственного адреса маршрутизатора не доказывает, что открыта пересылка.';
   if(/source-nat/.test(cmd))return 'Трансляция не разрешает трафик сама по себе. Для отдельного пула проверь обратный маршрут к нему на вышестоящем узле.';
+  if(d.os==='Eltex vESR'){
+    if(/^ip dhcp-server failover$|^show ip dhcp server failover$/.test(cmd))return 'Проверяй передачу аренд между узлами. Для работы пары нужны пул, связь узлов и включённое резервирование DHCP. Выдача одного адреса ещё не проверяет резерв.';
+    if(/^ip firewall failover$|^show ip firewall failover/.test(cmd))return 'Синхронизация сессий нужна для сохранения соединений при переключении. Проверь состояние пары и продолжение уже открытого потока после отказа.';
+    if(/^vrrp-group /.test(cmd)&&ctx.includes('ip failover'))return 'Сверь номер группы на обоих узлах. Она связывает смену активного маршрутизатора с резервируемыми сервисами.';
+    if(/^ip policy route-map /.test(cmd))return 'Политика применяется на входе. Найди интерфейс, через который трафик выбранного клиента приходит на роутер. Проверь маршрут с самого клиента.';
+    if(/^action set ip next-hop verify-availability /.test(cmd))return 'Это кандидат следующего перехода для пакетов, совпавших с правилом PBR. Сравни порядок кандидатов и проверь путь после отключения первого канала.';
+    if(cmd==='failover'&&/wan load-balance rule/.test(scope))return 'Резервирование каналов MultiWAN. Проверь переход на запасного провайдера отдельно от синхронизации DHCP и сессий.';
+    if(/^match application /.test(cmd))return 'Аргумент задаёт имя профиля приложений. Проверь состав группы и порядок правил. Доступность конкретной сигнатуры зависит от базы DPI на стенде.';
+    if(/^police /.test(cmd))return 'Проверь класс и направление политики. '+(cmd.includes('exceed-action deny')?'Здесь превышение лимита ведёт к отбрасыванию.':'Сравни действие в пределах лимита и при превышении. Перемаркировка DSCP сама по себе пропускает пакет дальше.');
+    if(/^(local|remote) network /.test(cmd)&&!m.kr2&&/security ike gateway/.test(scope))return cmd.includes('protocol gre')?
+      'Селектор охватывает GRE между внешними адресами. Сверь протокол и противоположный адрес на втором узле.':
+      cmd.endsWith(' any')?'Удалённая сеть заранее не фиксируется. Проверь роль динамического участника и локальный селектор.':'Сверь с противоположным селектором на второй стороне. Для VTI выбор трафика зависит от маршрута через туннель.';
+  }
+  if(d.os==='EcoRouter'){
+    if(/^show pppoe-profile/.test(cmd))return 'Показывает параметры профиля PPPoE. Активную сессию проверяй отдельно у конкретного абонента.';
+    if(/^show subscriber-map/.test(cmd))return 'Команда из ЛР. В документации найдена настройка карты абонентов. Эту форму просмотра на своей версии уточни через show ?.';
+    if(/^show subscribers/.test(cmd))return 'Выбери BMI нужного абонента и сверь активную сессию. Проверь допустимые фильтры на своей версии через show subscribers ?.';
+    if(/^vc-id /.test(cmd))return 'Сверь идентификатор псевдопровода у двух PE. При несовпадении проверь состояние L2-цепи, даже если обычный ping между PE проходит.';
+    if(/^route-target /.test(cmd))return 'Сравни экспорт одной VRF с импортом другой. Доступность loopback PE ещё не подтверждает обмен клиентскими префиксами.';
+  }
   if(/^ike establish-tunnel route$/.test(cmd))return 'В режиме IKE согласование запускается подходящим трафиком. После применения отправь пакет между защищаемыми адресами и проверь состояние VPN. Наличие конфигурации ещё не доказывает создание SA.';
   if(/^mode (?:route|policy)-based$/.test(cmd))return cmd.includes('route-based')?
     'Маршрут определяет, какой трафик попадёт в VTI. Удали из расчёта сам туннель и проверь, останется ли путь до его внешней точки.':
@@ -478,6 +498,9 @@ function vendorSection(os,cmd,ctx){
       [/ip vrf |route-target /,'26-Коммутация-по-меткам-MPLS/05-MPLS-L3-VPN/03-Конфигурирование-MPLS-Layer-3-VPN'],
       [/^ping /,'02-CLI/10-Утилита-ping'],
       [/^show (?:port|interface)/,'04-Виды-портов-и-интерфейсов/10-Команды-просмотра-состояний-интерфейсов'],
+      [/^show pppoe-profile/,'29-BRAS/02-Настройки-PPPoE/'],
+      [/^show subscriber-map/,'29-BRAS/01-IPoE-абоненты/'],
+      [/^show subscribers/,'29-BRAS/'],
       [/^show pppoe/,'29-BRAS/07-Команды-группы-show-для-BRAS/01-Команда-просмотра-состояния-PPPoE-сессии'],
       [/l2vpn-vpws|mpls l2-circuit/,'26-Коммутация-по-меткам-MPLS/03-Virtual-Private-Wire-Service/01-Настройка-VPWS'],
       [/mpls ldp|router ldp|targeted-peer|transport-address ipv4/,'26-Коммутация-по-меткам-MPLS/02-LDP/01-Настройка-LDP'],
@@ -504,13 +527,17 @@ function vendorSection(os,cmd,ctx){
   }
   if(os==='Eltex vESR'){
     const ref=[
-      [/ip firewall failover|dhcp-server failover|ip failover/,257,'Failover'],
+      [/ip firewall failover|dhcp[- ]server failover|ip failover/,257,'Failover'],
+      [/wan load-balance/,254,'MultiWAN'],
+      [/route-map|ip policy |action set ip next-hop/,242,'PBR'],
+      [/match application/,261,'Firewall и DPI'],
+      [/ip nhrp/,236,'NHRP и туннели'],
       [/security (ike|ipsec)|ipsec vpn/,237,'IPsec'],
       [/security zone|security-zone|firewall/,261,'Firewall'],
       [/nat source|ip nat/,232,'NAT'],[/track/,255,'Track'],[/sla /,276,'IP SLA'],
       [/dhcp/,275,'DHCP'],[/vrrp/,252,'VRRP'],[/bfd/,6,'Маршрутизация и BFD'],
       [/ospf/,248,'OSPF'],[/bgp/,246,'BGP'],[/ip route /,245,'Статическая маршрутизация'],
-      [/policy-map|class-map|qos|traffic-shape|rate-limit/,265,'QoS'],
+      [/policy-map|class-map|qos|traffic-shape|rate-limit|police /,265,'QoS'],
       [/tunnel|nhrp/,236,'Туннели'],[/ip address /,229,'Адресация']
     ].find(([re])=>re.test(scope));
     if(ref)return ['https://docs.eltex-co.ru/pages/viewpage.action?pageId='+(593367000+ref[1]),'Eltex ESR 1.34 · '+ref[2]];

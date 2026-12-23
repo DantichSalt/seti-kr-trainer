@@ -56,7 +56,7 @@ function krPaper(d,ticket){
 function krWorking(m){
   const draft=slot().calculations||={};
   const field=(id,label)=>'<input data-draft="'+id+'" aria-label="'+esc(label)+'" value="'+esc(draft[id]||'')+'" autocomplete="off">';
-  const rows=(m.kr2?m.rows.filter(r=>r[0]!=='ISP'):m.rows.slice(0,9)).map(([name,port],i)=>{
+  const rows=krAddressCards(m).filter(a=>a.name!=='ISP').map(({name,port},i)=>{
     const route=m.kr2?'next'+i:i<2?'gw':i===8?'hop':'next'+i;
     return '<tr><td>'+esc(name)+'</td><td>'+esc(port)+'</td><td>'+field('ip'+i,name+' '+port+' адрес с префиксом')+'</td><td>'+
       field(route,name+' '+port+' шлюз или next-hop')+'</td></tr>';
@@ -114,7 +114,7 @@ function refreshPaper(m,host){
       };
       cards.forEach((card,i)=>{
         link(card.cell,i);
-        if(m.kr2&&card.via)link([i,4],i);
+        if(m.kr2&&!m.source.photo&&card.via)link([i,4],i);
       });
       if(!m.kr2)link([0,3],0);
       if(!host.querySelector('.paperNote'))host.insertAdjacentHTML('beforeend','<div class="paperNote"></div>');
@@ -127,6 +127,13 @@ function refreshPaper(m,host){
   for(const row of rows){
     row.classList.toggle('currentRow',sheet!=='source'&&row.cells[0].textContent===who);
     row.querySelectorAll('td').forEach(cell=>cell.classList.remove('givenCell','relatedCell'));
+  }
+  if(m.source?.photo&&sheet==='source'){
+    for(const a of krAddressCards(m).filter(a=>a.name===who)){
+      const [r,c]=a.cell;
+      for(const col of [c-1,c])rows[r].cells[col].classList.add(ctx.match(a.port)?'givenCell':'relatedCell');
+    }
+    return;
   }
   if(m.kr2){for(const row of rows)row.classList.toggle('currentRow',row.cells[0].textContent===who);return}
   if(sheet==='source'){
@@ -143,6 +150,10 @@ function refreshPaper(m,host){
 // Один и тот же разбор используется в таблице и в объяснениях команд.
 function krAddressCards(m){
   const s=m.source;
+  if(s.photo)return s.rows.map(([name,port,cidr,segment,via],i)=>{
+    const cell=s.cells[i];
+    return {name,port,cidr,segment,via,cell,prefix:[cell[0],1],peer:via?[cell[0],cell[1]===3?5:3]:null};
+  });
   if(m.kr2)return s.rows.map(([name,port,cidr,segment,via],i)=>{
     const peer=via?s.rows.findIndex(row=>row[3]===segment&&k2host(row[2])===via):-1;
     return {name,port,cidr,segment,via,cell:[i,3],prefix:[i,3],peer:peer>=0?[peer,3]:null};
@@ -172,7 +183,7 @@ function krAddressReason(m,a){
   const [row,col]=a.cell,source=m.source,own=k2host(a.cidr),prefix='/'+a.cidr.split('/')[1];
   const local=a.name+' · '+a.port,loop=a.segment==='Loopback';
   const lines=[];
-  if(m.kr2){
+  if(m.kr2&&!source.photo){
     lines.push('Строка '+(row+1)+' · '+local+' → '+a.segment+'. В графе «Дано · IP» уже записан адрес с префиксом '+a.cidr+'. '+
       (a.segment==='WAN'?'Адрес PE и его шлюз заданы в условии на фото.':'Значение взято из учебного набора № '+source.seed+'.')+
       (source.rows[row][5]?' Метка '+source.rows[row][5]+' нужна для сверки с фото. В CLI используй имя порта модели.':''));
@@ -180,7 +191,7 @@ function krAddressReason(m,a){
     const side=col===5?'правой':'левой';
     lines.push('Строка '+(row+1)+'. В '+side+' паре найди '+a.name+' и возьми '+own+' сразу справа от имени (столбец '+(col+1)+'). '+
       (a.prefix[0]!==row?'Пустая графа «Префикс» продолжает общую LAN из строки 1. ':'')+
-      'Из '+source.rows[a.prefix[0]][1]+' в столбце 2 берём только '+prefix+'. '+(a.lease?'Ожидаем аренду '+a.cidr+' по DHCP. Вручную её не прописываем.':'Для '+a.port+' получается '+a.cidr+'.'));
+      'Из '+(source.sheet||source.rows)[a.prefix[0]][1]+' в столбце 2 берём только '+prefix+'. '+(a.lease?'Ожидаем аренду '+a.cidr+' по DHCP. Вручную её не прописываем.':'Для '+a.port+' получается '+a.cidr+'.'));
   }
   const eco=m.kr2?a.name==='PE'&&!source.f.dm:a.name==='R2';
   if(eco&&!loop){
@@ -192,12 +203,12 @@ function krAddressReason(m,a){
   else if(loop)lines.push('Это логический адрес самого '+a.name+'. Он не указывает на соседа. Для Router ID по условию берут '+own+' без /32.');
   else if(a.peer){
     const [r,c]=a.peer;
-    const peer=m.kr2?source.rows[r][0]+' · '+source.rows[r][1]:source.rows[r][c-1];
+    const peer=source.photo?source.sheet[r][c-1]:m.kr2?source.rows[r][0]+' · '+source.rows[r][1]:source.rows[r][c-1];
     const pc=/^(PC|Srv)/.test(a.name);
-    const isDefault=m.kr2?a.segment==='WAN'||(a.name==='BR'&&source.f.under&&!source.f.dual):a.name!=='R2'||r===8;
+    const isDefault=m.kr2?!source.photo&&(a.segment==='WAN'||(a.name==='BR'&&source.f.under&&!source.f.dual)):a.name!=='R2'||r===8;
     const dest=pc?'Шлюз':isDefault?'Шлюз по умолчанию':'Сосед на линии';
     lines.push(dest+' — '+a.via+' ('+peer+', строка '+(r+1)+', столбец '+(c+1)+'). '+
-      (m.kr2?'Сверь с графой «Шлюз / сосед» в строке '+(row+1)+'. ':'')+
+      (m.kr2&&!source.photo?'Сверь с графой «Шлюз / сосед» в строке '+(row+1)+'. ':'')+
       (pc?(!m.kr2&&(m.features.vrrp||m.features.ha)?'Это общий VIP. При смене активного R1 или R3 клиент продолжает отправлять пакеты на тот же адрес.':'Именно этот порт маршрутизатора доступен из локальной сети ПК и принимает пакеты в другие сети.'):
        dest==='Шлюз по умолчанию'?'Если для цели нет более точного маршрута, 0.0.0.0/0 направляет пакет соседу. Свой '+own+' оставь на порту.':
        'Это другой конец той же сети. Само наличие соседа не требует маршрута по умолчанию.')+
@@ -212,7 +223,7 @@ function krAddressReason(m,a){
 }
 
 function krGuideEnabled(m){
-  return m.source&&!krTimed()&&m.drill?.mode!=='solo';
+  return m.source&&!krTimed()&&!m.repair&&m.drill?.mode!=='solo';
 }
 function krInstallGuide(m,plan,guided){
   if(!krGuideEnabled(m))return;
@@ -250,7 +261,7 @@ function krInstallGuide(m,plan,guided){
     target(a.cell).classList.add('guideCell');
     target(a.prefix).classList.add('guideCell');
     if(a.peer)target(a.peer).classList.add('guidePeer');
-    if(m.kr2&&a.via)rows[a.cell[0]].cells[4].classList.add('guidePeer');
+    if(m.kr2&&!m.source.photo&&a.via)rows[a.cell[0]].cells[4].classList.add('guidePeer');
     if(scroll){
       const cell=target(a.cell),wrap=cell.closest('.tabler');
       wrap.scrollTop=cell.offsetTop-wrap.clientHeight/2;
@@ -384,4 +395,81 @@ function krMathPanel(m,parent){
     panel.open=true;panel.scrollIntoView({block:'nearest'});
   };
   renderCard(0);
+}
+
+// Самостоятельная работа до запуска стенда. Эталон не записывается в хранилище.
+function krPlanSheet(brief,source,ticket,seed,second,saved){
+  const m=second?{kr2:true,source}:{source,features:krFeatures(ticket),
+    rows:krDeviceRows(source.rows,saved?.ports||['ge0','ge1','ge2'])};
+  const cards=krAddressCards(m).filter(a=>a.name!=='ISP');
+  const key=[second?2:1,ticket,seed||JSON.stringify(source.rows)].join('/');
+  const plans=store.krWorksheets||={},draft=plans[key]||{};
+  const box=document.createElement('details');
+  box.id='planSheet';
+  box.innerHTML='<summary>Сначала заполнить весь адресный план</summary>'+
+    '<p>Открой исходную таблицу выше. Для каждого порта запиши сеть и свой IP с префиксом. В последнем столбце укажи IP второго конца линии без маски, для ПК — шлюз. ISP уже настроен. Прочерк оставь пустым.</p>'+
+    '<div class="tabler"><table><thead><tr><th>Узел и порт</th><th>Участок</th><th>Сеть / длина</th><th>IP / длина</th><th>Шлюз или сосед</th></tr></thead><tbody></tbody></table></div>'+
+    '<p role="status"></p><div class="actions"></div>';
+  if(source.photo)box.querySelector('p').textContent='Возьми адрес справа от имени, длину префикса из второго столбца. Укажи шлюз для каждого ПК и соседа на транзите. У маршрутизаторов default отсутствует.';
+  const fields=[],status=box.querySelector('[role=status]'),actions=box.querySelector('.actions');
+  function add(row,id,title,value){
+    const input=document.createElement('input');
+    input.type='text';input.autocomplete='off';input.size=16;input.value=draft[id]||'';
+    input.setAttribute('aria-label',row.cells[0].textContent+' · '+title);
+    input.oninput=()=>{
+      draft[id]=input.value;plans[key]=draft;save();
+      input.removeAttribute('aria-invalid');start.disabled=true;status.textContent='Изменения сохранены. Сверь план ещё раз.';
+    };
+    row.insertCell().append(input);
+    fields.push({input,id,value,title});
+  }
+  cards.forEach((a,i)=>{
+    const row=box.querySelector('tbody').insertRow();
+    row.insertCell().textContent=a.name+' · '+a.port+(a.lease?' (аренда DHCP)':'');
+    row.insertCell().textContent=a.segment;
+    add(row,'net'+i,'Сеть',networkOf(a.cidr));
+    add(row,'ip'+i,'Адрес',a.cidr);
+    if(a.via)add(row,'peer'+i,'Шлюз или сосед',a.via);
+    else row.insertCell().textContent='—';
+  });
+  if(!second){
+    const row=box.querySelector('tbody').insertRow();
+    row.insertCell().textContent='DNS';row.insertCell().textContent='ПК и сервер';
+    add(row,'dns','IP сервера DNS',source.dns);
+  }
+  function check(){
+    const errors=[];
+    for(const f of fields){
+      const ok=f.input.value.trim()===f.value;
+      f.input.setAttribute('aria-invalid',String(!ok));
+      if(!ok)errors.push(f);
+    }
+    start.disabled=errors.length>0;
+    status.textContent='Верно '+(fields.length-errors.length)+' из '+fields.length+'. ';
+    if(errors.length){
+      const {input,title}=errors[0];
+      status.textContent+=input.getAttribute('aria-label')+'. '+(title==='Сеть'?'Обнули биты узла, сохрани длину префикса.':
+        title==='Шлюз или сосед'?'Проверь противоположный конец или общий виртуальный шлюз.':'Сверь строку узла и формат поля.');
+      input.focus();
+    }else status.textContent+='Можно открыть терминалы. Адреса останутся в «Моих расчётах».';
+    return !errors.length;
+  }
+  button(actions,'Сверить весь план',check);
+  const start=button(actions,'Перейти к терминалам',()=>{
+    if(!check()||store.krExam&&!store.krExam.logged)return;
+    const values={};
+    for(const {id,input} of fields){
+      const i=+id.slice(4);
+      const slotKey=id.startsWith('peer')?(!second&&i<2?'gw':!second&&i===8?'hop':'next'+i):id;
+      values[slotKey]=input.value.trim();
+    }
+    const previous=saved?.calculations||{};
+    if(Object.keys(values).some(k=>previous[k]&&previous[k]!==values[k])&&!confirm('Заменить отличающиеся значения в «Моих расчётах» проверенным планом?'))return;
+    $('dialog').close();
+    krStart(seed,false,180,ticket,second?2:1);
+    Object.assign(krSlot().calculations||={},values);save();
+    document.querySelector('#workspaceAddresses button[data-sheet=draft]')?.click();
+  });
+  start.disabled=true;
+  brief.querySelector('details').after(box);
 }
