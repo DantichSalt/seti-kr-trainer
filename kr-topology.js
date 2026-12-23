@@ -273,7 +273,8 @@ function krPlan(m,d){
   return [...extra,b('ip failover','local-address '+m.rows[i][2],'remote-address '+m.rows[main?4:2][2],'vrrp-group 3'),
     b('ip dhcp-server pool LAN_POOL','network '+lan,'address-range '+pool.join('-'),'default-router '+vip,'dns-server '+dns),
     'ip dhcp-server',b('ip dhcp-server failover','mode active-standby','enable'),
-    b('ip firewall failover','sync-type unicast','port 3333','enable')];
+    b('ip firewall failover','sync-type unicast','source-address '+m.rows[i][2],
+      'destination-address '+m.rows[main?4:2][2],'port 3333','enable')];
 }
 function krSyntax(cmd){
   return cmd.replace(/(?:\d+\.){3}\d+(?:\/\d+)?/g,'<IPv4>').replace(/\b(?:ge\d+|e\d+|ens\d+|\d+\/\d+\/\d+)\b/g,'<порт>').replace(/\b\d+\b/g,'<число>').replace(/\b[A-Z][A-Z_\d]*\b/g,'<имя>');
@@ -359,7 +360,11 @@ function krState(m,loss=false){
   const pool=n=>has(n,'ip dhcp-server')&&local(n,'udp',67)&&keys(n,'ip dhcp-server pool ').some(k=>
     ['network '+r[0][1],'address-range '+m.source.pool.join('-'),'default-router '+r[0][3],'dns-server '+m.source.dns].every(x=>has(n,k+'|'+x)));
   const dhcp=ha&&both(n=>pool(n)&&local(n,'tcp',873)&&has(n,'ip dhcp-server failover|mode active-standby')&&has(n,'ip dhcp-server failover|enable'));
-  const sync=ha&&both(n=>local(n,'udp',3333)&&['sync-type unicast','port 3333','enable'].every(x=>has(n,'ip firewall failover|'+x)));
+  const sync=ha&&both(n=>{
+    const localIp=m.rows[n==='R1'?2:4][2],remoteIp=m.rows[n==='R1'?4:2][2];
+    return local(n,'udp',3333)&&['sync-type unicast','source-address '+localIp,
+      'destination-address '+remoteIp,'port 3333','enable'].every(x=>has(n,'ip firewall failover|'+x));
+  });
   const policy=zones('R1')&&keys('R1','object-group network ').some(k=>k.endsWith('|ip prefix '+r[0][1]))&&
     keys('R1','object-group network ').some(k=>k.endsWith('|ip prefix '+r[2][3]+'/32'))&&
     permit('R1','LAN WAN','icmp',null,true)&&permit('R1','LAN WAN','ospf',null,true)&&permit('R1','WAN LAN','icmp')&&
