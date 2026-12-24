@@ -441,7 +441,6 @@ function commandCondition(plan,cmd,ctx){
   }
   if(d.os==='EcoRouter'){
     if(/^show pppoe-profile/.test(cmd))return 'Показывает параметры профиля PPPoE. Активную сессию проверяй отдельно у конкретного абонента.';
-    if(/^show subscriber-map/.test(cmd))return 'Команда из ЛР. В документации найдена настройка карты абонентов. Эту форму просмотра на своей версии уточни через show ?.';
     if(/^show subscribers/.test(cmd))return 'Выбери BMI нужного абонента и сверь активную сессию. Проверь допустимые фильтры на своей версии через show subscribers ?.';
     if(/^vc-id /.test(cmd))return 'Сверь идентификатор псевдопровода у двух PE. При несовпадении проверь состояние L2-цепи, даже если обычный ping между PE проходит.';
     if(/^route-target /.test(cmd))return 'Сравни экспорт одной VRF с импортом другой. Доступность loopback PE ещё не подтверждает обмен клиентскими префиксами.';
@@ -499,7 +498,6 @@ function vendorSection(os,cmd,ctx){
       [/^ping /,'02-CLI/10-Утилита-ping'],
       [/^show (?:port|interface)/,'04-Виды-портов-и-интерфейсов/10-Команды-просмотра-состояний-интерфейсов'],
       [/^show pppoe-profile/,'29-BRAS/02-Настройки-PPPoE/'],
-      [/^show subscriber-map/,'29-BRAS/01-IPoE-абоненты/'],
       [/^show subscribers/,'29-BRAS/'],
       [/^show pppoe/,'29-BRAS/07-Команды-группы-show-для-BRAS/01-Команда-просмотра-состояния-PPPoE-сессии'],
       [/l2vpn-vpws|mpls l2-circuit/,'26-Коммутация-по-меткам-MPLS/03-Virtual-Private-Wire-Service/01-Настройка-VPWS'],
