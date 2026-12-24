@@ -777,3 +777,61 @@ footer{color:#191919}
 #planSheet input{min-width:132px;width:100%;font:13px monospace}
 #planSheet input[aria-invalid=true]{outline:2px solid #b82424;outline-offset:-2px;background:#ffe5cf;color:#541212}
 #planSheet [role=status]{font-weight:bold}
+
+/* Контраст карт и полноценная тёмная тема. */
+:root{--map-bg:#eef2ee;--map-frame:#c4cec7}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --face:#30373d;--head:#3c454c;--ink:#f2f5f2;--paper:#20262b;
+  --map-bg:#252d32;--map-frame:#67747a;--map-line:#d0dadd;--map-ink:#f8fbf8;
+  --map-node:#405055;--map-muted:#303a3f;--map-quiet:#c6d0d2;--map-selected:#66582d;
+  --accent:#ffdd79;--ok:#aefaa8;--error:#ffb9ad;--link:#b8d7ff
+}
+html[data-theme=dark]{background:#11161a;color:var(--ink)}
+html[data-theme=dark] body{background:#11161a;color:var(--ink)}
+html[data-theme=dark] body>header,
+html[data-theme=dark] .nav,
+html[data-theme=dark] footer{background:#1d2928;color:#edf5ee;border-color:#536b68}
+html[data-theme=dark] .page:not(.home):not(.sim){background:#20262b;color:var(--ink)}
+html[data-theme=dark] .labs,
+html[data-theme=dark] .manual,
+html[data-theme=dark] .wiki,
+html[data-theme=dark] .record,
+html[data-theme=dark] .record .form{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] .manualtop,
+html[data-theme=dark] .manualcols>aside,
+html[data-theme=dark] .record .logmenu,
+html[data-theme=dark] .record .eventlog th{background:var(--head);color:var(--ink)}
+html[data-theme=dark] .manual table,
+html[data-theme=dark] .exam table,
+html[data-theme=dark] .record .eventlog{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] button,
+html[data-theme=dark] input,
+html[data-theme=dark] textarea,
+html[data-theme=dark] select{background:var(--head);color:var(--ink);border-color:#78848a}
+html[data-theme=dark] button:hover{background:#53616a;color:#fff}
+html[data-theme=dark] button.on,
+html[data-theme=dark] .practiceModes [aria-pressed=true],
+html[data-theme=dark] .ticketgrid .ticket.on{background:#66582d;color:#fff7c7}
+html[data-theme=dark] a,
+html[data-theme=dark] .home a{color:var(--link)}
+html[data-theme=dark] .atlasScroll,
+html[data-theme=dark] #expandedMap,
+html[data-theme=dark] .labStudy .labMap,
+html[data-theme=dark] .sim .topo{background:var(--map-bg);border-color:var(--map-frame)}
+html[data-theme=light] .atlasScroll,
+html[data-theme=light] #expandedMap,
+html[data-theme=light] .labStudy .labMap,
+html[data-theme=light] .sim .topo{background:var(--map-bg);border-color:var(--map-frame)}
+html[data-theme=dark] .networkDock,
+html[data-theme=dark] .mapPanel{background:#252d32;color:var(--ink)}
+html[data-theme=dark] .mapTip,
+html[data-theme=dark] .pingVoice,
+html[data-theme=dark] .notepaper,
+html[data-theme=dark] #devicePlan{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] .tabler table,
+html[data-theme=dark] .tabler th{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] .tabler th{background:var(--head)}
+html[data-theme=dark] .currentRow,
+html[data-theme=dark] .portPeer,
+html[data-theme=dark] .relatedCell{background:var(--map-selected);color:var(--map-ink)}
