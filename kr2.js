@@ -208,7 +208,8 @@ function k2Build(s,d){
     const outer=pe?lo[1]:local;
     const bind=f.vti?['mode route-based','mobike disable','bind-interface vti 1']:
       ['local address '+outer,'local network '+(f.dm?outer+'/32 protocol gre':lan[side]),
-       'remote address '+(f.dm?pe?'any':lo[1]:remote),'remote network '+(f.dm?pe?'any':lo[1]+'/32 protocol gre':lan[far]),'mode policy-based'];
+       // DMVPN uses a fixed NHS selector for the Spoke-to-Hub profile. The dynamic any/any selector is created separately for Spoke-to-Spoke.
+       'remote address '+(f.dm?(pe?'any':lo[1]):lo[1]+'/32'),'remote network '+(f.dm?(pe?'any':lo[1]+'/32 protocol gre'):lan[far]),'mode policy-based'];
     part('ike','IKEv2 · согласование ключей','На концах должны совпадать алгоритмы и учебный PSK. '+(f.vti?'Привяжи шлюз к VTI.':f.dm?'Hub принимает динамические адреса, Spoke указывает NBMA хаба.':'Локальная сеть HQ становится удалённой сетью BR. Селекторы должны быть зеркальными.'),'show security ike gateway',
       b('security ike proposal IKE','authentication algorithm '+sec.hash,'encryption algorithm '+sec.cipher,'dh-group '+sec.dh),
       b('security ike policy AUTH','pre-shared-key ascii-text '+sec.psk,'proposal IKE'),
